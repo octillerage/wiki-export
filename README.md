@@ -55,9 +55,11 @@ npm run check
 
 The check runs lint, tests and a production build. Copy `main.js`, `manifest.json` and `styles.css` into your vault’s `.obsidian/plugins/wiki-export/` folder. Test in a disposable vault first.
 
-## Report an issue
+## Feedback and support
 
-Include your Windows, Obsidian and plugin versions, the browser used to read the wiki and steps to reproduce the problem. Use invented notes and redact personal paths. Please keep private vaults and exports out of issue reports.
+[Bug report](https://github.com/octillerage/wiki-export/issues/new?template=01-bug.yml) · [Feature request](https://github.com/octillerage/wiki-export/issues/new?template=02-feature.yml) · [Theme support request](https://github.com/octillerage/wiki-export/issues/new?template=03-theme.yml)
+
+[Check existing issues](https://github.com/octillerage/wiki-export/issues) before opening a new one. Reports are public. Use example notes and remove private details from screenshots.
 
 ## Supported themes
 
