@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest a change to the exporter or offline reader.
+title: "[Feature] "
+body:
+  - type: markdown
+    attributes:
+      value: "Search existing issues first. **This report is public.** Use fictional notes, hide personal paths and never attach a private vault or wiki export."
+  - type: textarea
+    id: goal
+    attributes:
+      label: "What are you trying to do?"
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: "How should it work?"
+      description: "Describe what you would click and what you would expect to see."
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: "Examples or workarounds"
+      description: "Share any alternatives you have tried."
+    validations:
+      required: false
