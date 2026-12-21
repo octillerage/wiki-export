@@ -1,0 +1,45 @@
+name: Theme support request
+description: Request support for an Obsidian theme or report a visual mismatch.
+title: "[Theme] "
+body:
+  - type: markdown
+    attributes:
+      value: "Search existing issues first. **This report is public.** Use fictional notes, hide personal paths and never attach a private vault or wiki export."
+  - type: textarea
+    id: theme
+    attributes:
+      label: "Theme name and version"
+      description: "Include a public theme link if available."
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: "Appearance"
+      options:
+        - Light
+        - Dark
+        - Both
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: "What should the exported wiki look like?"
+      description: "Describe the colors, layout or elements that matter to you."
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: "Theme settings and versions"
+      description: "Include relevant Style Settings and your Obsidian and Wiki Export versions."
+    validations:
+      required: false
+  - type: textarea
+    id: images
+    attributes:
+      label: "Comparison screenshots"
+      description: "If possible, show the same fictional note in Obsidian and the wiki."
+    validations:
+      required: false
