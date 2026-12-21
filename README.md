@@ -6,11 +6,9 @@
 
 **Turn an Obsidian vault into a searchable wiki that opens offline.** Send one ZIP. Your reader extracts it and opens **Open Wiki.html** in a browser. They can follow links, preview PDFs and explore the graph without installing Obsidian or running a server.
 
-**Windows desktop** · **Obsidian 1.14.4+** · **v0.3.11 beta**
+**Windows desktop** · **Obsidian 1.14.4+** · **[v0.3.13](https://github.com/octillerage/wiki-export/releases/tag/0.3.13)**
 
-**[Download the 0.3.13 test build](https://github.com/octillerage/wiki-export/releases/download/0.3.13/wiki-export.zip)** · [Testing notes](https://github.com/octillerage/wiki-export/releases/tag/0.3.13)
-
-Try image zoom and pan, standalone attachments and Excalidraw previews. Enable Excalidraw before exporting for best results. For network vaults, save the ZIP on a local drive.
+Explore image zoom and pan, standalone attachments and Excalidraw previews. Enable Excalidraw before exporting for best results. For network vaults, save the ZIP on a local drive.
 
 [Install](#install) · [Export a wiki](#export-a-wiki) · [Explore the graph](#explore-the-graph) · [Supported themes](#supported-themes) · [Build from source](#build-from-source)
 
