@@ -1,0 +1,173 @@
+import { vaultProfile } from './vault-info.ts';
+import { samplePalette } from './palette.ts';
+import { configuredHome, exportInfo, findHome, isHomeCandidate } from './home.ts';
+import { rasterize, type PdfLibrary } from './pdf.ts';
+import { outputPath, relativeHref } from './paths.ts';
+import { prepareRich, type Prism, type Mermaid } from './rich.ts';
+import { AbstractInputSuggest, type App, apiVersion, loadPdfJs, loadPrism, loadMermaid, FileSystemAdapter, Notice, Plugin, PluginSettingTab, Setting } from 'obsidian';
+import { realpath } from 'node:fs/promises';
+import { win32 } from 'node:path';
+import { exportZip, zipTarget } from './archive.ts';
+import { sourceFile } from './destination.ts';
+import { snapshotVault } from './plan.ts';
+import { captureTheme } from './theme.ts';
+
+type SaveDialog = {
+	showSaveDialog(options: { defaultPath: string; filters: { name: string; extensions: string[] }[] }): Promise<{ canceled: boolean; filePath?: string }>;
+};
+
+const homeKey = 'wiki-export:home';
+
+function savedHome(app: App) {
+	const path: unknown = app.loadLocalStorage(homeKey);
+	return typeof path === 'string' ? path : undefined;
+}
+
+function addHomepage(container: HTMLElement, app: App) {
+	const { vault, metadataCache } = app;
+	const notes = vault.getMarkdownFiles().map(file => ({
+		path: file.path, metadata: metadataCache.getFileCache(file),
+	})).filter(isHomeCandidate);
+	const automatic = findHome(notes, vault.getName(), configuredHome(app))?.path ?? '';
+	const paths = notes.map(note => note.path).sort();
+	const saved = savedHome(app);
+	let chosen = saved && paths.includes(saved) ? saved : '';
+	const setting = new Setting(container).setName('Homepage');
+	const describe = () => {
+		setting.setDesc(chosen ? 'Custom homepage. Clear to use automatic detection.' :
+			automatic ? 'Detected automatically. Type to choose another note.' : 'No home note found. Choose a note or leave blank to start with search.');
+	};
+	setting.addText(text => {
+		const input = text.inputEl;
+		input.addClass('wiki-export-home');
+		text.setPlaceholder('Search notes').setValue(chosen || automatic);
+		input.addEventListener('focus', () => input.select());
+		const commit = (path: string) => {
+			chosen = path;
+			app.saveLocalStorage(homeKey, path || null);
+			text.setValue(path || automatic);
+			describe();
+		};
+		const suggest = new class extends AbstractInputSuggest<string> {
+			getSuggestions(query: string) {
+				const term = query === (chosen || automatic) ? '' : query.trim().toLowerCase();
+				return paths.filter(path => path.toLowerCase().includes(term)).slice(0, 40);
+			}
+			renderSuggestion(path: string, el: HTMLElement) {
+				el.setText(path);
+			}
+			selectSuggestion(path: string) {
+				commit(path);
+				this.close();
+			}
+		}(app, input);
+		input.addEventListener('change', () => {
+			const raw = input.value.trim();
+			if (!raw) return commit('');
+			const match = paths.find(path => path.toLowerCase() === (raw.toLowerCase().endsWith('.md') ? raw : raw + '.md').toLowerCase());
+			if (match) commit(match);
+			else {
+				text.setValue(chosen || automatic);
+				setting.setDesc('Note not found. Kept the previous homepage.');
+			}
+		});
+		input.addEventListener('keydown', event => {
+			if (event.key === 'Escape') {
+				suggest.close();
+				text.setValue(chosen || automatic);
+				describe();
+			}
+		});
+	});
+	describe();
+}
+
+export default class WikiExportPlugin extends Plugin {
+	private active?: AbortController;
+
+	onload() {
+		const version = this.manifest.version;
+		const start = () => { void this.runExport(); };
+		this.addCommand({ id: 'export-vault', name: 'Export Wiki', callback: start });
+		this.addSettingTab(new class extends PluginSettingTab {
+			display() {
+				this.containerEl.empty();
+				addHomepage(this.containerEl, this.app);
+				new Setting(this.containerEl)
+					.setName('Wiki Export v' + version)
+					.setDesc('Save notes, images, PDFs, drawings and linked attachments as a read-only offline wiki.')
+					.addButton(button => button.setButtonText('Export Wiki').setTooltip('Unga Bunga Make Wiki').setCta().onClick(start));
+			}
+		}(this.app, this));
+	}
+
+	onunload() {
+		this.active?.abort();
+	}
+
+	private async runExport() {
+		if (this.active) {
+			new Notice('An export is already running.');
+			return;
+		}
+		const vault = this.app.vault;
+		if (!(vault.adapter instanceof FileSystemAdapter) || process.platform !== 'win32') {
+			new Notice('Export requires a local Windows vault.');
+			return;
+		}
+		const control = new AbortController();
+		this.active = control;
+		let progress: Notice | undefined;
+		try {
+			const dialog = (window.require('electron') as { remote: { dialog: SaveDialog } }).remote.dialog;
+			const selection = await dialog.showSaveDialog({
+				defaultPath: win32.join(win32.dirname(vault.adapter.getBasePath()), vault.getName() + '-Wiki.zip'),
+				filters: [{ name: 'ZIP archive', extensions: ['zip'] }],
+			});
+			if (selection.canceled || !selection.filePath || control.signal.aborted) return;
+			const message = createFragment();
+			const label = message.createSpan({ text: 'Reading notes… ' });
+			message.createEl('button', { text: 'Cancel' }).onclick = () => control.abort();
+			progress = new Notice(message, 0);
+			const result = await this.exportTo(selection.filePath, control.signal, () => { label.textContent = 'Packing wiki… '; });
+			const warning = result.warnings.length ? '\nUnresolved links: ' + result.warnings.length : '';
+			new Notice('Exported ' + result.count + ' notes to ' + result.target + '\nExtract and open Open Wiki.html.' + warning, 15000);
+		} catch (error) {
+			new Notice(control.signal.aborted ? 'Export cancelled.' : 'Export failed: ' + String(error), 15000);
+		} finally {
+			progress?.hide();
+			this.active = undefined;
+		}
+	}
+
+	async exportTo(destination: string, signal = new AbortController().signal, packing?: () => void) {
+		const { vault } = this.app;
+		if (!(vault.adapter instanceof FileSystemAdapter)) throw new Error('Local vault required.');
+		const root = await realpath(vault.adapter.getBasePath());
+		await zipTarget(root, destination);
+		const snapshot = await snapshotVault(this.app, async path => {
+			signal.throwIfAborted();
+			await sourceFile(root, path);
+		});
+		const images = new Map<string, string>();
+		for (const asset of snapshot.attachments) {
+			if (!/\.(png|jpe?g|webp|gif|avif|bmp)$/i.test(asset)) continue;
+			const url = vault.adapter.getResourcePath(asset).split('?')[0]!;
+			images.set(url, relativeHref('wiki.css', outputPath(asset)));
+		}
+		const css = captureTheme(document, images);
+		const prism = await loadPrism().catch(() => undefined) as Prism | undefined;
+		const mermaid = snapshot.notes.some(n => n.markdown.includes('mermaid'))
+			? await loadMermaid().catch(() => undefined) as Mermaid | undefined : undefined;
+		const rich = await prepareRich(snapshot.notes, signal, prism, mermaid);
+		if (snapshot.attachments.some(path => /\.pdf$/i.test(path))) {
+			const lib = await loadPdfJs().catch(() => undefined) as PdfLibrary | undefined;
+			if (lib) rich.pdf = (path, abort) => rasterize(lib, path, abort);
+		}
+		rich.info = exportInfo(this.app, this.manifest, apiVersion, savedHome(this.app));
+		rich.profile = await vaultProfile(root, vault.configDir, rich.info, samplePalette(document));
+		packing?.();
+		const target = await exportZip(root, destination, snapshot, vault.getName(), css, signal, rich);
+		return { target, count: snapshot.notes.length, warnings: snapshot.warnings };
+	}
+}

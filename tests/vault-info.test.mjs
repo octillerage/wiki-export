@@ -1,0 +1,52 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { unzipSync } from 'fflate';
+import { fixture, snapshot } from './export-fixture.mjs';
+import { exportZip } from '../src/archive.ts';
+import { exportInfo } from '../src/home.ts';
+import { preferences, vaultProfile } from '../src/vault-info.ts';
+
+test('About shows recreation details in offline ZIP and omits private or executable settings',async t=>{
+	const {root,vault} = await fixture(t);
+	const folder = join(vault,'.obsidian');
+	for (const sub of ['themes/Retroma','plugins/dataview','plugins/unknown','snippets']) await mkdir(join(folder,sub),{recursive:true});
+	const save = (key,data)=>writeFile(join(folder,key),JSON.stringify(data));
+	await save('appearance.json',{cssTheme:'Retroma',baseFontSize:17,apiKey:'PRIVATE',enabledCssSnippets:['safe']});
+	await save('themes/Retroma/manifest.json',{name:'Retroma',version:'3.1.1'});
+	await save('workspace.json',{lastOpenFiles:['PRIVATE'],left:{width:300,children:[{state:{type:'graph',file:'PRIVATE'}}]}});
+	await save('plugins/dataview/manifest.json',{id:'dataview',name:'Dataview',version:'1.0'});
+	await save('plugins/dataview/data.json',{token:'PRIVATE',refreshInterval:2500,enableDataviewJs:true});
+	await save('plugins/unknown/manifest.json',{id:'unknown',name:'Unknown <img>',version:'2.0'});
+	await save('plugins/unknown/data.json',{secret:'PRIVATE'});
+	await save('community-plugins.json',['dataview']);
+	await writeFile(join(folder,'snippets/safe.css'),'.callout {color: red;}');
+	await writeFile(join(folder,'snippets/other.css'),'body{background:url(PRIVATE)}');
+	await writeFile(join(folder,'graph.json'),'{incomplete');
+	const info=exportInfo({},{name:'Export',version:'1.0'},'1.15');
+	const profile=await vaultProfile(vault,'.obsidian',info,{Mode:'Dark',Text:'#abcdef'});
+	assert.equal(profile.community.length,2);
+	assert.equal(profile.files['plugins/dataview/data.json'].refreshInterval,2500);
+	assert.equal(profile.files['plugins/dataview/data.json'].enableDataviewJs,undefined);
+	assert.deepEqual(profile.files['community-plugins.json'],['dataview']);
+	const file=join(root,'Profile.zip');
+	await exportZip(vault,file,snapshot(),'Test','',new AbortController().signal,{diagrams:new Map(),info,profile});
+	const entries=unzipSync(await readFile(file));
+	const html=Buffer.from(entries['About.html']).toString();
+	assert.match(html,/Retroma 3\.1\.1/);
+	assert.match(html,/Unknown &lt;img&gt; 2\.0/);
+	assert.match(html,/safe\.css · Enabled/);
+	assert.match(html,/enableDataviewJs = true/);
+	assert.match(html,/graph.json could not be parsed/);
+	assert.match(html,/Download settings report/);
+	assert.doesNotMatch(html,/PRIVATE|lastOpenFiles|Unknown <img>/);
+	assert.doesNotMatch(Buffer.from(entries['Open Wiki.html']).toString(),/vp-data/);
+	assert.match(Buffer.from(entries['reader.js']).toString(),/Vault-settings.json/);
+});
+
+test('style controls and plugin preferences exclude shell commands, secrets and machine paths',()=>{
+	assert.deepEqual(preferences('obsidian-style-settings',{'theme@@accent':'#face00','theme@@api-key':'PRIVATE'}),{'theme@@accent':'#face00'});
+	assert.deepEqual(preferences('templater-obsidian',{shell_path:'PRIVATE',templates_folder:'C:\\Users\\PRIVATE',enable_system_commands:true,syntax_highlighting:true}),{syntax_highlighting:true});
+	assert.deepEqual(preferences('app',{pdfExportSettings:{landscape:true,private:'PRIVATE'},userIgnoreFilters:['PRIVATE']}),{pdfExportSettings:{landscape:true}});
+});
