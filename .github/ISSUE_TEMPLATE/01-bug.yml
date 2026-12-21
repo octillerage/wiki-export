@@ -1,0 +1,41 @@
+name: Bug report
+description: Report a problem with exporting or reading a wiki.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: "Search existing issues first. **This report is public.** Use fictional notes, hide personal paths and never attach a private vault or wiki export."
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps to reproduce"
+      description: "Use a small example with invented notes."
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: "What happened?"
+      description: "Include any error message after removing personal information."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "What did you expect?"
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: "Versions"
+      description: "List Windows, Obsidian, Wiki Export and the browser if relevant."
+    validations:
+      required: true
+  - type: textarea
+    id: image
+    attributes:
+      label: "Screenshot or extra context"
+      description: "Attach a cropped screenshot if useful."
+    validations:
+      required: false
