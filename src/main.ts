@@ -1,3 +1,4 @@
+import { nativeExporter } from './excalidraw.ts';
 import { ExportDialog } from './export-dialog.ts';
 import { packingMeter } from './progress.ts';
 import { vaultProfile } from './vault-info.ts';
@@ -9,7 +10,8 @@ import { prepareRich, type Prism, type Mermaid } from './rich.ts';
 import { AbstractInputSuggest, type App, apiVersion, loadPdfJs, loadPrism, loadMermaid, FileSystemAdapter, Notice, Plugin, PluginSettingTab, Setting } from 'obsidian';
 import { realpath, stat } from 'node:fs/promises';
 import { win32 } from 'node:path';
-import { exportZip, zipTarget } from './archive.ts';
+import { homedir } from 'node:os';
+import { exportZip, zipTarget, selectedZip } from './archive.ts';
 import { sourceFile } from './destination.ts';
 import { snapshotVault } from './plan.ts';
 import { captureTheme } from './theme.ts';
@@ -114,7 +116,7 @@ export default class WikiExportPlugin extends Plugin {
 		}
 		const vault = this.app.vault;
 		if (!(vault.adapter instanceof FileSystemAdapter) || process.platform !== 'win32') {
-			new Notice('Export requires a local Windows vault.');
+			new Notice('Export requires a Windows file system vault.');
 			return;
 		}
 		const control = new AbortController();
@@ -122,14 +124,15 @@ export default class WikiExportPlugin extends Plugin {
 		let progress: ExportDialog | undefined;
 		try {
 			const dialog = (window.require('electron') as { remote: { dialog: SaveDialog } }).remote.dialog;
+			const base=vault.adapter.getBasePath();
 			const selection = await dialog.showSaveDialog({
-				defaultPath: win32.join(win32.dirname(vault.adapter.getBasePath()), vault.getName() + '-Wiki.zip'),
+				defaultPath: win32.join(base.replaceAll('/', '\\').startsWith('\\\\') ? win32.join(homedir(),'Downloads') : win32.dirname(base), vault.getName() + '-Wiki.zip'),
 				filters: [{ name: 'ZIP archive', extensions: ['zip'] }],
 			});
 			if (selection.canceled || !selection.filePath || control.signal.aborted) return;
 			progress = new ExportDialog(this.app, control);
 			progress.open();
-			const result = await this.exportTo(selection.filePath, control.signal, progress);
+			const result = await this.exportTo(selection.filePath, control.signal, progress, true);
 			const bytes = await stat(result.target).then(file=>file.size).catch(()=>undefined);
 			progress.complete(result,bytes);
 		} catch (error) {
@@ -143,11 +146,12 @@ export default class WikiExportPlugin extends Plugin {
 		}
 	}
 
-	async exportTo(destination: string, signal = new AbortController().signal, progress?: ExportDialog) {
+	async exportTo(destination: string, signal = new AbortController().signal, progress?: ExportDialog, nativeSave=false) {
 		const { vault } = this.app;
-		if (!(vault.adapter instanceof FileSystemAdapter)) throw new Error('Local vault required.');
+		if (!(vault.adapter instanceof FileSystemAdapter)) throw new Error('File system vault required.');
 		const root = await realpath(vault.adapter.getBasePath());
-		await zipTarget(root, destination);
+		const targetPath=await zipTarget(root, destination);
+		const selection=nativeSave ? await selectedZip(targetPath) : undefined;
 		const snapshot = await snapshotVault(this.app, async path => {
 			signal.throwIfAborted();
 			progress?.reading(path);
@@ -155,9 +159,10 @@ export default class WikiExportPlugin extends Plugin {
 		});
 		signal.throwIfAborted();
 		const weights = new Map<string,number>();
+		const sizes=new Map(vault.getFiles().map(file=>[file.path,file.stat?.size??0]));
 		for (const note of snapshot.notes) weights.set(outputPath(note.path),2048+Math.ceil(Buffer.byteLength(note.markdown)*.6));
 		for (const asset of snapshot.attachments) {
-			const bytes=vault.getFileByPath(asset)?.stat.size ?? 0;
+			const bytes=sizes.get(asset) ?? 0;
 			weights.set(outputPath(asset),Math.max(1,Math.ceil(bytes*(bytes>16777216?2.34:2))));
 		}
 		progress?.prepare(snapshot.notes.length,snapshot.attachments.length,[...weights.values()].reduce((a,b)=>a+b,0));
@@ -177,11 +182,13 @@ export default class WikiExportPlugin extends Plugin {
 			const lib = await loadPdfJs().catch(() => undefined) as PdfLibrary | undefined;
 			if (lib) rich.pdf = (path, abort) => rasterize(lib, path, abort);
 		}
+		rich.renderDrawing=nativeExporter(this.app);
+		rich.drawingWarnings=[];
 		rich.info = exportInfo(this.app, this.manifest, apiVersion, savedHome(this.app));
 		rich.profile = await vaultProfile(root, vault.configDir, rich.info, samplePalette(document));
 		signal.throwIfAborted();
 		meter?.start('Checking destination');
-		const target = await exportZip(root, destination, snapshot, vault.getName(), css, signal, rich, meter);
-		return { target, count: snapshot.notes.length, warnings: snapshot.warnings };
+		const target = await exportZip(root, destination, snapshot, vault.getName(), css, signal, rich, meter, selection);
+		return { target, count: snapshot.notes.length, drawingWarnings:rich.drawingWarnings, warnings: snapshot.warnings };
 	}
 }

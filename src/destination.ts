@@ -3,8 +3,10 @@ import { win32 } from 'node:path';
 import { outputPath } from './paths.ts';
 
 export function assertSeparatePaths(vault: string, destination: string): void {
-	for (const path of [vault, destination]) {
-		if (!/^[a-zA-Z]:[\\/]/.test(path)) throw new Error('Path must be an absolute path.');
+	const local = /^[a-zA-Z]:[\\/]/;
+	const share = /^\\\\(?![.?](?:\\|$))[^\\:]+\\(?!\.{1,2}(?:\\|$))[^\\:]+(?:\\|$)/;
+	if ((!local.test(vault) && !share.test(vault.replaceAll('/', '\\'))) || !local.test(destination)) {
+		throw new Error('Path must be an absolute path. Save the ZIP on a local Windows drive.');
 	}
 	const source = win32.resolve(vault);
 	const target = win32.resolve(destination);

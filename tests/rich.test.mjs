@@ -141,3 +141,46 @@ test('PDF pages scroll from the requested page, downloads retain bytes, and ordi
 	assert.deepEqual(Buffer.concat(chunks),bytes);
 	assert.deepEqual(Buffer.from(entries['assets/Field Manual.pdf']),bytes);
 });
+
+test('large Excalidraw connectors with negative offsets stay inside the preview',()=>{
+	const file=JSON.stringify({elements:[{type:'line',x:10,y:30,width:7000,height:3000,points:[[0,0],[-7000,-3000]]}]});
+	assert.match(drawingSvg('\uFEFF'+file),/viewBox="-7010 -2990 7040 3040"/);
+});
+
+test('native drawing exports take priority and preserve editable sources',async t=>{
+	const {root,vault}=await fixture(t);
+	const graph=snapshot(['Plan.excalidraw'],['Board.excalidraw']);
+	graph.notes[0].markdown=packed;
+	await writeFile(join(vault,'Board.excalidraw'),scene);
+	const calls=[];
+	const rich={diagrams:new Map(),drawingWarnings:[],renderDrawing:async path=>{
+		calls.push(path);
+		return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0L10 10"/></svg>';
+	}};
+	const target=join(root,'Native.zip');
+	await exportZip(vault,target,graph,'Native','',undefined,rich);
+	const zip=unzipSync(await readFile(target));
+	assert.deepEqual(calls,['Plan.excalidraw.md','Board.excalidraw']);
+	assert.deepEqual(rich.drawingWarnings,[]);
+	for(const name of calls) assert.match(Buffer.from(zip['drawings/'+name+'.svg']).toString(),/M0 0L10/);
+	assert.equal(Buffer.from(zip['sources/Plan.excalidraw.md']).toString(),packed);
+	assert.equal(Buffer.from(zip['assets/Board.excalidraw']).toString(),scene);
+});
+
+test('saved preview, embedded raster fallback and unreadable drawings are reported separately',async t=>{
+	const {root,vault}=await fixture(t);
+	const graph=snapshot(['Plan.excalidraw'],['Board.excalidraw','Board.excalidraw.png','diagram.png','Broken.excalidraw']);
+	graph.notes[0].references=[{link:'diagram.png',target:'diagram.png',embedded:true}];
+	graph.notes[0].markdown='## Embedded Files\nasset1: [[diagram.png]]\n## Drawing\n~~~json\n'+JSON.stringify({elements:[{type:'image',fileId:'asset1',width:18,height:16,x:0,y:0}]})+'\n~~~';
+	await writeFile(join(vault,'Board.excalidraw'),scene);
+	await writeFile(join(vault,'Board.excalidraw.png'),'saved');
+	await writeFile(join(vault,'Broken.excalidraw'),'invalid');
+	const rich={diagrams:new Map(),drawingWarnings:[],renderDrawing:async()=>{throw new Error('Unavailable');}};
+	const target=join(root,'Saved.zip');
+	await exportZip(vault,target,graph,'Saved','',undefined,rich);
+	const zip=unzipSync(await readFile(target));
+	assert.match(Buffer.from(zip['Files.html']).toString(),/data-view-image href="assets\/Board.excalidraw.png"/);
+	assert.match(Buffer.from(zip['drawings/Plan.excalidraw.md.svg']).toString(),/data:image\/png;base64,AQID/);
+	assert.equal(rich.drawingWarnings.length,3);
+	assert.match(rich.drawingWarnings.join(' '),/No preview available/);
+});

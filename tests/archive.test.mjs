@@ -161,3 +161,33 @@ test('cancel from live progress leaves the existing archive untouched',async t=>
 	assert.deepEqual(await readFile(path),before);
 	assert.deepEqual((await readdir(root)).sort(),['Test.zip','Vault']);
 });
+
+test('a confirmed native Save may replace an older ZIP but cannot overwrite later edits',async t=>{
+	const {root,vault}=await fixture(t);
+	const {selectedZip}=await import('../src/archive.ts');
+	const path=join(root,'Downloads.zip');
+	await writeFile(path,'prior archive');
+	const selection=await selectedZip(path);
+	await assert.rejects(exportZip(vault,path,snapshot(),'Test'),/new ZIP filename/);
+	await exportZip(vault,path,snapshot(),'Test','',undefined,undefined,undefined,selection);
+	assert(unzipSync(await readFile(path))['Open Wiki.html']);
+	const changed=await selectedZip(path);
+	await writeFile(path,'updated externally');
+	await assert.rejects(exportZip(vault,path,snapshot(),'Test','',undefined,undefined,undefined,changed),/changed after selection/);
+	assert.equal(await readFile(path,'utf8'),'updated externally');
+});
+
+test('attachments alone produce a browsable home with image, PDF and drawing links',async t=>{
+	const {root,vault}=await fixture(t);
+	const path=join(root,'Media.zip');
+	await writeFile(join(vault,'Plan.excalidraw'),JSON.stringify({elements:[{type:'rectangle',width:42,height:24,x:0,y:0}]}));
+	await writeFile(join(vault,'Book.pdf'),'%PDF');
+	await exportZip(vault,path,snapshot([],['Plan.excalidraw','Book.pdf','diagram.png']),'Test');
+	const zip=unzipSync(await readFile(path));
+	for(const html of ['Open Wiki.html','Files.html']){
+		const text=Buffer.from(zip[html]).toString();
+		assert.match(text,/data-view-image href="drawings\/Plan.excalidraw.svg"/);
+		assert.match(text,/data-view-image href="assets\/diagram.png"/);
+		assert.match(text,/<a href="assets\/Book.pdf">Book.pdf/);
+	}
+});

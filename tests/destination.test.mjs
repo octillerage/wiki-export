@@ -47,7 +47,8 @@ test('assertSeparatePaths', async (t) => {
 		const invalidPaths = ['out', 'D:out', '/out', '//server/share/out', ''];
 		for (const p of invalidPaths) {
 			assert.throws(() => assertSeparatePaths(absolute, p), /must be an absolute path/i);
-			assert.throws(() => assertSeparatePaths(p, absolute), /must be an absolute path/i);
+			if (p==='//server/share/out') assert.doesNotThrow(()=>assertSeparatePaths(p,absolute));
+			else assert.throws(() => assertSeparatePaths(p, absolute), /must be an absolute path/i);
 		}
 	});
 
@@ -60,4 +61,10 @@ test('assertSeparatePaths', async (t) => {
 		assertSeparatePaths('C:/Vault', 'C:/Vault-copy');
 		assertSeparatePaths('C:/Vault-copy', 'C:/Vault');
 	});
+});
+
+test('UNC vault paths support local exports while device paths and network destinations stay blocked',()=>{
+	for (const path of ['//netapp/team/notes','\\\\netapp\\shared docs\\Vault']) assert.doesNotThrow(()=>assertSeparatePaths(path,'C:/Downloads/test.zip'));
+	for (const path of ['//netapp','//./pipe/test','//?/C:/notes','//?/UNC/netapp/share']) assert.throws(()=>assertSeparatePaths(path,'C:/Downloads/test.zip'));
+	assert.throws(()=>assertSeparatePaths('C:/notes','//netapp/share/out.zip'));
 });

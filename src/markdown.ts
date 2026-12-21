@@ -19,6 +19,8 @@ export type RichContent = {
 	backlinks?: Snapshot['backlinks'];
 	diagrams: Map<string, string>;
 	drawings?: Map<string, string>;
+	renderDrawing?: (path:string)=>Promise<string>;
+	drawingWarnings?: string[];
 	pdf?: (file: string, signal: AbortSignal) => AsyncIterable<PageImage>;
 	pages?: Map<string, {path: string; width: number; height: number}[]>;
 	highlight?: (source: string, language: string) => string;
@@ -269,7 +271,10 @@ export function renderArticle(note: Note, outputs: Snapshot['outputs'], rich?: R
 				}
 			} else if (dest) {
 				token.attrSet('href', dest.href);
-				if (dest.asset && !/\.pdf$/i.test(dest.target)) token.attrSet('download', '');
+				const drawing=rich?.drawings?.get(dest.target);
+				if (drawing) token.attrSet('href',relativeHref(from,drawing));
+				if (drawing || (dest.asset && /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i.test(dest.target))) token.attrSet('data-view-image','');
+				else if (dest.asset && !/\.pdf$/i.test(dest.target)) token.attrSet('download', '');
 			} else {
 				token.attrSet('class', 'missing');
 				token.attrSet('title', 'Unavailable offline: ' + raw);

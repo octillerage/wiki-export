@@ -65,25 +65,42 @@ function shape(s: Shape, files: Record<string, { dataURL?: string }>) {
 	return open + body + '</g>';
 }
 
-export function drawingSvg(source: string) {
+export function drawingSvg(source: string, images:Record<string,{dataURL:string}>={}) {
 	try {
-		const block = /~~~(compressed-json|json)\s*\n([\s\S]*?)\n~~~/i.exec(source.replaceAll('\x60\x60\x60', '~~~'));
-		let json = block?.[2] ?? source;
-		if (block?.[1] === 'compressed-json') {
-			if (json.length > 2_000_000) return '';
+		const text=source.replace(/^\uFEFF/,'');
+		const normalized = text.trimStart().startsWith('{') ? text : text.split(/^#{1,3}\s+Drawing\s*$/im).pop()!.replaceAll('\x60\x60\x60', '~~~');
+		const block = /~~~(compressed-json|json)[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*~~~/i.exec(normalized);
+		let json = block?.[2] ?? normalized;
+		if (block?.[1]?.toLowerCase() === 'compressed-json') {
+			if (json.length > 8_000_000) return '';
 			json = LZString.decompressFromBase64(json.replace(/\s/g, ''));
 		}
 		if (!json || json.length > 32_000_000) return '';
 		const scene = JSON.parse(json) as { elements: Shape[]; files?: Record<string,{dataURL?:string}>; appState?: { viewBackgroundColor?: string } };
 		if (!Array.isArray(scene.elements) || scene.elements.length > 10000) return '';
+		const files={...scene.files,...images};
 		const shapes = scene.elements.filter(s => !s.isDeleted);
-		const left = Math.min(...shapes.map(s => bounded(s.x))) - 20;
-		const top = Math.min(...shapes.map(s => bounded(s.y))) - 20;
-		const width = Math.max(...shapes.map(s => bounded(s.x) + bounded(s.width))) - left + 20;
-		const height = Math.max(...shapes.map(s => bounded(s.y) + bounded(s.height))) - top + 20;
+		// Freehand lines and connectors may extend left or above their local origin.
+		let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+		for (const s of shapes) {
+			const x=bounded(s.x),y=bounded(s.y),cx=bounded(s.width)/2,cy=bounded(s.height)/2;
+			const angle=bounded(s.angle)*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
+			const include=(px:number,py:number)=>{
+				const dx=px-cx,dy=py-cy;
+				const a=x+cx+dx*cos-dy*sin,b=y+cy+dx*sin+dy*cos;
+				minX=Math.min(minX,a);maxX=Math.max(maxX,a);
+				minY=Math.min(minY,b);maxY=Math.max(maxY,b);
+			};
+			if (Array.isArray(s.points)&&s.points.length) {
+				for(const p of s.points) include(bounded(p[0]),bounded(p[1]));
+			} else {
+				include(0,0);include(cx*2,0);include(0,cy*2);include(cx*2,cy*2);
+			}
+		}
+		const left=minX-20,top=minY-20,width=maxX-minX+40,height=maxY-minY+40;
 		let pieces = '';
 		for (const item of shapes) {
-			pieces += shape(item, scene.files ?? {});
+			pieces += shape(item, files);
 			if (pieces.length > 40_000_000) return '';
 		}
 		if (!pieces) return '';

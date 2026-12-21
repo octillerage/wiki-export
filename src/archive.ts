@@ -1,3 +1,4 @@
+import { viewerStyle, mountViewer } from './viewer.ts';
 import { StorageReport } from './storage.ts';
 import type { PackingMeter } from './progress.ts';
 import { graphStyle } from './graph-style.ts';
@@ -112,13 +113,53 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 		}
 	}
 	try {
-		await add('wiki.css', wikiCss + css + (rich?.profile ? profileCss : '') + searchStyle + graphStyle);
+		await add('wiki.css', wikiCss + css + (rich?.profile ? profileCss : '') + searchStyle + graphStyle + viewerStyle);
 		const drawings = new Map<string, string>();
 		const pages: NonNullable<RichContent['pages']> = new Map();
 		const embedded = new Set(snapshot.notes.flatMap(n => n.references.filter(ref => ref.embedded).map(ref => ref.target)));
 		const render = { ...rich, pages, diagrams: rich?.diagrams ?? new Map<string, string>(), drawings };
-		async function preview(path: string, source: string) {
-			const svg = drawingSvg(source);
+		const assets=new Map(snapshot.attachments.map(path=>[path.toLowerCase(),path]));
+		async function preview(path:string,source:string,refs:Snapshot['notes'][number]['references']=[]) {
+			signal.throwIfAborted();
+			meter?.start('Rendering '+path);
+			let svg='';
+			if (rich?.renderDrawing) {
+				try { svg=await rich.renderDrawing(path); }
+				catch { /* Use an existing local preview or the standalone renderer. */ }
+				signal.throwIfAborted();
+			}
+			if (!svg) {
+				const stem=path.replace(/\.md$/i,'');
+				const bases=[stem,stem.replace(/\.excalidraw$/i,'')];
+				for (const base of bases) {
+					for (const type of ['svg','png']) {
+						const file=assets.get((base+'.'+type).toLowerCase());
+						if (!file) continue;
+						const saved=await stat(await sourceFile(vault,file));
+						const original=await stat(await sourceFile(vault,path));
+						if (!saved.size||saved.mtimeMs<original.mtimeMs) continue;
+						drawings.set(path,outputPath(file));
+						rich?.drawingWarnings?.push(path+' · Using saved preview '+file);
+						return;
+					}
+				}
+				const images:Record<string,{dataURL:string}>={};
+				let budget=24*1024*1024;
+				for (const match of source.matchAll(/^([\w-]+):\s*!?\[\[([^|\]#]+)(?:[|#][^\]]*)?\]\]/gm)) {
+					signal.throwIfAborted();
+					const target=refs.find(r=>r.link.split('#')[0]===match[2])?.target;
+					if (!target||!assets.has(target.toLowerCase())) continue;
+					const ext=/\.(jpe?g|png|gif|webp)$/i.exec(target)?.[1]?.toLowerCase();
+					if (!ext) continue;
+					const file=await sourceFile(vault,target);
+					const length=(await stat(file)).size;
+					if (length>budget) continue;
+					budget-=length;
+					images[match[1]!]={dataURL:'data:image/'+(ext==='jpg'?'jpeg':ext)+';base64,'+(await readFile(file)).toString('base64')};
+				}
+				svg=drawingSvg(source,images);
+				rich?.drawingWarnings?.push(path+(svg?' · Simplified preview. Check complex elements.':' · No preview available. Original included.'));
+			}
 			if (!svg) return;
 			const out = 'drawings/' + path + '.svg';
 			await add(out, svg,true,path,true);
@@ -127,7 +168,7 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 		for (const note of snapshot.notes) {
 			if (!/\.excalidraw\.md$/i.test(note.path) && !/^excalidraw-plugin:/m.test(note.markdown)) continue;
 			await add('sources/' + note.path, note.markdown,true,note.path,true);
-			await preview(note.path, note.markdown);
+			await preview(note.path, note.markdown,note.references);
 		}
 		for (const path of snapshot.attachments) {
 			if (rich?.pdf && embedded.has(path) && /\.pdf$/i.test(path)) {
@@ -179,7 +220,7 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 		}
 		const extra = css.includes('--wiki-retroma:1;') ? '\n;(' + retromaReader.toString() + ')();' : '';
 		const profileScript = rich?.profile ? '\n;(' + profileReader.toString() + ')();' : '';
-		await add('reader.js', readerScript(snapshot.notes, downloads, snapshot.backlinks) + extra + profileScript + '\n;(' + searchShortcut.toString() + ')();');
+		await add('reader.js', readerScript(snapshot.notes, downloads, snapshot.backlinks) + extra + profileScript + '\n;(' + searchShortcut.toString() + ')();\n;(' + mountViewer.toString() + ')();');
 		await add('search.js', searchScript(snapshot.notes));
 		const notePaths=new Map(snapshot.notes.map(n=>[outputPath(n.path),n.path]));
 		let about='';
@@ -217,18 +258,28 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 	}
 }
 
-export async function exportZip(vault: string, destination: string, snapshot: Snapshot, name: string, css = '', signal = new AbortController().signal, rich?: RichContent, meter?: PackingMeter) {
+// Capture the exact regular file accepted by the native Save dialog before reading the vault.
+export async function selectedZip(target:string) {
+	const file=await inspectPath(target);
+	if (file && (!file.isFile() || file.isSymbolicLink() || file.nlink!==1)) {
+		throw new Error('Choose a ZIP filename without links or shortcuts.');
+	}
+	return { target, identity:file ? [file.dev,file.ino,file.birthtimeMs,file.ctimeMs,file.mtimeMs,file.size].join(':') : null };
+}
+export async function exportZip(vault: string, destination: string, snapshot: Snapshot, name: string, css = '', signal = new AbortController().signal, rich?: RichContent, meter?: PackingMeter, selection?: Awaited<ReturnType<typeof selectedZip>>) {
 	signal.throwIfAborted();
 	if (snapshot.uncached.length) throw new Error('Wait for indexing to finish: ' + snapshot.uncached[0]);
 	const source = await realpath(vault);
 	const target = await zipTarget(source, destination);
-	const previous = await previousZip(target, source, signal);
+	const identify = async () => selection ? (await selectedZip(target)).identity : previousZip(target,source,signal);
+	const previous=await identify();
+	if (selection && (selection.target!==target || selection.identity!==previous)) throw new Error('Destination changed after selection. Please save again.');
 	const work = await mkdtemp(win32.join(win32.dirname(target), '.wiki-export-'));
 	const staged = win32.join(work, 'new.zip');
 	try {
 		await buildZip(staged, source, snapshot, name, css, signal, rich, meter);
 		meter?.save();
-		if (await zipTarget(source, destination) !== target || await previousZip(target, source, signal) !== previous) {
+		if (await zipTarget(source, destination) !== target || await identify() !== previous) {
 			throw new Error('Destination changed during export.');
 		}
 		signal.throwIfAborted();

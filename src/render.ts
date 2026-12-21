@@ -108,19 +108,26 @@ export function* renderPages(snapshot: Snapshot, name = 'Documentation', nonce =
 		const home = findHome(snapshot.notes, name, rich?.info?.configured, rich?.info?.selected);
 		const content = home ? renderArticle(home, snapshot.outputs, rich, notes, entry) :
 			'<p>' + (notes.size ? 'Search this vault or choose a note from the sidebar.' : 'This vault has no notes.') + '</p>';
-		yield { path: entry, html: renderDocument(home ? title(home.path) : name, content, nav, entry, nonce, name) };
+		const showFiles=!home && snapshot.notes.every(note=>rich?.drawings?.has(note.path));
+		if (!showFiles) yield { path: entry, html: renderDocument(home ? title(home.path) : name, content, nav, entry, nonce, name) };
 		yield { path: 'Search.html', html: renderDocument('Search notes', searchMarkup, '', 'Search.html', nonce, name) };
 		yield { path: 'About.html', html: renderDocument('About this wiki', about(name,snapshot,rich?.info,rich?.profile), nav, 'About.html', nonce, name) };
 		const entries = snapshot.attachments.map(asset => {
 			const href = escapeHtml(relativeHref('Files.html', outputPath(asset)));
 			const preview = rich?.drawings?.get(asset);
-			const link = preview ? '<a href="' + escapeHtml(relativeHref('Files.html', preview)) + '">View drawing</a> · ' : '';
-			const download = /\.(pdf|png|jpe?g|webp|gif|bmp|avif)$/i.test(asset) ? '' : ' download';
-			const label = /\.pdf$/i.test(asset) ? 'Download PDF' : 'Download image';
-			const save = download ? '' : ' · <a download href="' + href + '">' + label + '</a>';
-			return '<li>' + link + '<a href="' + href + '"' + download + '>' + escapeHtml(asset) + '</a>' + save + '</li>';
+			const isImage=/\.(png|jpe?g|webp|gif|bmp|avif|svg)$/i.test(asset);
+			const pdf=/\.pdf$/i.test(asset);
+			const view=preview ? escapeHtml(relativeHref('Files.html',preview)) : href;
+			if (!preview&&!isImage&&!pdf) return '<li><a download href="'+href+'">'+escapeHtml(asset)+'</a></li>';
+			const label=preview?'Download Excalidraw source':pdf?'Download PDF':'Download image';
+			return '<li><a '+(pdf?'':'data-view-image ')+'href="'+view+'">'+escapeHtml(asset)+'</a> · <a download href="'+href+'">'+label+'</a></li>';
 		});
-		const media = entries.length ? '<ul>' + entries.join('') + '</ul>' : '<p>No files attached.</p>';
+		for (const note of snapshot.notes) {
+			const drawing=rich?.drawings?.get(note.path);
+			if (drawing) entries.push('<li><a data-view-image href="'+escapeHtml(relativeHref('Files.html',drawing))+'">'+escapeHtml(note.path)+'</a> · <a href="'+escapeHtml(relativeHref('Files.html',outputPath(note.path)))+'">Open drawing note</a></li>');
+		}
+		const media = entries.length ? '<p>Choose an image or drawing to zoom and pan. PDFs open in your browser.</p><ul>' + entries.join('') + '</ul>' : '<p>No files attached.</p>';
+		if (showFiles) yield { path: entry, html: renderDocument(name, media, nav, entry, nonce, name) };
 		yield { path: 'Files.html', html: renderDocument('Files', media, nav, 'Files.html', nonce, name) };
 	} else {
 		yield { path: 'index.html', html: renderDocument(name, index) };

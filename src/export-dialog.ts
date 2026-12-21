@@ -56,7 +56,7 @@ export class ExportDialog extends Modal {
 		close.focus();
 	}
 
-	complete(result:{target:string;count:number;warnings:{sourcePath:string;link:string}[]},bytes?:number) {
+	complete(result:{target:string;count:number;drawingWarnings?:string[];warnings:{sourcePath:string;link:string}[]},bytes?:number) {
 		this.finish('Export complete');
 		this.percent.setText('100%');
 		this.bar.value=100;
@@ -69,6 +69,12 @@ export class ExportDialog extends Modal {
 		this.metric('Unresolved links').setText(result.warnings.length.toLocaleString());
 		const info=this.contentEl.createDiv({cls:'we-info'});
 		this.actions.before(info);
+		if (result.drawingWarnings?.length) {
+			const report=info.createEl('details');
+			report.createEl('summary',{text:'Review drawing previews ('+result.drawingWarnings.length+')'});
+			const list=report.createEl('ul');
+			for (const text of result.drawingWarnings) list.createEl('li',{text});
+		}
 		if (result.warnings.length) {
 			const details=info.createEl('details');
 			details.createEl('summary',{text:'Review unresolved links'});
