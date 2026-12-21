@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="420" height="64" viewBox="0 0 420 64" role="img" aria-label="Download latest plugin ZIP">
-<rect width="420" height="64" rx="12" fill="#147448"/>
+<rect width="420" height="64" rx="12" fill="#7C3AED"/>
 <path d="M35 17v19m-9-8 9 9 9-9M22 38v7h26v-7" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="66" y="40" font-family="Arial,Helvetica,sans-serif" font-weight="bold" font-size="22" fill="white">Download latest plugin</text>
 <rect x="338" y="15" width="63" height="34" rx="6" fill="#fff"/>
-<text x="369" y="38" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="bold" font-size="17" fill="#11643e">ZIP</text>
+<text x="369" y="38" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="bold" font-size="17" fill="#6D28D9">ZIP</text>
 </svg>
