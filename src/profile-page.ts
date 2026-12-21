@@ -41,10 +41,10 @@ export function vaultDetails(p: VaultProfile) {
 <p>Colors are sampled at export. Install the theme separately to reproduce its rules and effects. Fonts must be available on the destination device.</p>
 <div class="vp-actions"><button type="button" data-save>Download settings report</button><input type="search" aria-label="Find a setting" placeholder="Find a plugin or setting"></div>
 <div role="status" class="vp-feedback"></div>
-<h3>Vault and core settings</h3><p>Paths below are relative to your configuration folder, usually <code>.obsidian</code>. Expand any row to copy its saved values. Defaults that were never saved may depend on the app version.</p>
-${settings}
 <h3>Community plugins</h3><p>Install plugins by name and match the versions below. Copy only the preferences you need. An installed plugin may have no saved settings.</p>
 ${pluginCards}
+<h3>Vault and core settings</h3><p>Paths below are relative to your configuration folder, usually <code>.obsidian</code>. Expand any row to copy its saved values. Defaults that were never saved may depend on the app version.</p>
+${settings}
 <h3>CSS snippets</h3><p>Save each reviewed snippet in the snippets folder, then turn on the ones marked Enabled under Appearance. Comments are omitted.</p>
 ${snippets||'<p>No snippet files found.</p>'}
 <h3>Workspace and theme reference</h3>

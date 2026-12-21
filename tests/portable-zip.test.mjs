@@ -24,7 +24,8 @@ test('an extracted wiki resolves Unicode, spaces and reserved URL characters bel
 		const html = Buffer.from(zip[name]).toString();
 		assert.ok(!html.includes(vault));
 		const page = base + name.split('/').map(encodeURIComponent).join('/');
-		for (const [, link] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+		for (const [, attr, link] of html.matchAll(/(href|src)="([^"]+)"/g)) {
+			if (name==='About.html' && attr==='href' && link==='https://github.com/octillerage/wiki-export') continue;
 			const url = new URL(link.replaceAll('&amp;', '&'), page);
 			assert.ok(url.href.startsWith(base), link);
 			const dest = decodeURIComponent(url.href.slice(base.length).split('#')[0]);

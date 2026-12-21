@@ -6,7 +6,7 @@
 
 **Turn an Obsidian vault into a searchable wiki that opens offline.** Send one ZIP. Your reader extracts it and opens **Open Wiki.html** in a browser. They can follow links, preview PDFs and explore the graph without installing Obsidian or running a server.
 
-**Windows desktop** · **Obsidian 1.14.4+** · **v0.3.3 beta**
+**Windows desktop** · **Obsidian 1.14.4+** · **v0.3.11 beta**
 
 [Install](#install) · [Export a wiki](#export-a-wiki) · [Explore the graph](#explore-the-graph) · [Supported themes](#supported-themes) · [Build from source](#build-from-source)
 
@@ -35,10 +35,13 @@ A sample Obsidian vault exported without a community theme.
 
 1. In **Settings → Wiki Export**, choose a homepage or leave automatic detection on.
 2. Select **Export Wiki**. Save the ZIP outside your vault on a local Windows drive that supports hard links.
-3. Extract the entire ZIP into a new folder. Open **Open Wiki.html** and keep the extracted files together.
+3. Follow packing progress in the export dialog. When it finishes, review unresolved links or choose **Show in folder** to locate your ZIP.
+4. Extract the entire ZIP into a new folder. Open **Open Wiki.html** and keep the extracted files together.
 
 > [!IMPORTANT]
 > **Review the export before sharing.** The homepage only sets the starting page. Other notes, unlinked images, PDFs, original drawings and linked attachments can be included. **About this wiki** also lists installed plugins, versions and selected settings. For a limited audience, export from a separate vault containing only material you want to share.
+
+Open **About this wiki** to see note and attachment counts, theme and color scheme. Expand **Storage and largest files** to see how much space previews and offline downloads use.
 
 ## Explore the graph
 

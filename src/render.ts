@@ -68,17 +68,32 @@ function treeHtml(node: Folder, from: string, prefix = ''): string {
 	return '<ul>' + items.join('') + '</ul>';
 }
 
-function about(info?: ExportInfo, profile?: RichContent['profile']) {
-	if (!info) return '<p>Created with Wiki Export.</p>';
+function about(name:string, snapshot:Snapshot, info?: ExportInfo, profile?: RichContent['profile']) {
+
 	const list = (items: ExportInfo['core']) => items.length ? '<ul>' + items.map(item => {
 		const version = item.version ? ' ' + escapeHtml(item.version) : '';
 		const state = item.enabled === undefined ? '' : item.enabled ? ' · Enabled' : ' · Disabled';
 		return '<li>' + escapeHtml(item.name) + version + state + '</li>';
 	}).join('') + '</ul>' : '<p>No plugin information available.</p>';
-	return '<p>An Obsidian wiki export created with <strong>' + escapeHtml(info.exporter) + ' ' + escapeHtml(info.version) +
-		'</strong> in Obsidian ' + escapeHtml(info.obsidian) + '.</p>' +
-		'<p>Exported <time datetime="' + escapeHtml(info.exportedAt) + '">' + escapeHtml(info.exportedLocal) + '</time></p>' +
-		(profile ? vaultDetails(profile) : '<h2>Community plugins</h2>' + list(info.community)) + '<h2>Core plugins</h2>' + list(info.core);
+	const e=escapeHtml;
+	const version=info ? e(info.exporter)+' '+e(info.version) : 'Wiki Export';
+	const date=info ? `<div class="wa-date">Exported <time datetime="${e(info.exportedAt)}">${e(info.exportedLocal)}</time></div>` : '';
+	const links=[...snapshot.backlinks.values()].reduce((n,set)=>n+set.size,0);
+	const settings=profile?vaultDetails(profile):info?'<h2>Community plugins</h2>'+list(info.community):'';
+	const tools=info?'<details class="wa-panel"><summary>Core plugins · '+info.core.length+'</summary>'+list(info.core)+'</details>':'';
+	return `<section class="wa-overview">
+<div class="wa-top"><h2>${e(name)}</h2><a href="https://github.com/octillerage/wiki-export" target="_blank" rel="noopener noreferrer">View Wiki Export on GitHub</a></div>
+${date}
+<div class="wa-counts">${[[snapshot.notes.length,'Notes'],[snapshot.attachments.length,'Attachments'],[links,'Note connections']].map(([n,label])=>'<div><strong>'+Number(n).toLocaleString('en-US')+'</strong>'+label+'</div>').join('')}</div>
+<div class="wa-actions"><a href="Open%20Wiki.html">Open home</a><a href="Search.html">Search notes</a><a href="Files.html">Browse files</a></div>
+</section>
+<section class="wa-guide"><h2>Reading this wiki</h2>
+<p>Use the sidebar to jump to a note, or open <strong>Search notes</strong> to filter by folder and tag. Choose <strong>Graph</strong> to explore connections.</p>
+<p>This is a read-only snapshot. Keep the extracted folder together so links, images and downloads work offline.</p>
+<p class="wa-meta">${info?'Created with Obsidian '+e(info.obsidian)+' · ':' '}${version}${profile?' · Theme: '+e([profile.theme||'Default',profile.palette.Mode].filter(Boolean).join(' ')):''}</p></section>
+<!--wiki-storage-->
+${settings?'<details class="wa-panel"><summary>Appearance, plugins and vault settings</summary>'+settings+'</details>':''}
+${tools}`;
 }
 
 export function* renderPages(snapshot: Snapshot, name = 'Documentation', nonce = '', rich?: RichContent) {
@@ -95,7 +110,7 @@ export function* renderPages(snapshot: Snapshot, name = 'Documentation', nonce =
 			'<p>' + (notes.size ? 'Search this vault or choose a note from the sidebar.' : 'This vault has no notes.') + '</p>';
 		yield { path: entry, html: renderDocument(home ? title(home.path) : name, content, nav, entry, nonce, name) };
 		yield { path: 'Search.html', html: renderDocument('Search notes', searchMarkup, '', 'Search.html', nonce, name) };
-		yield { path: 'About.html', html: renderDocument('About this wiki', about(rich?.info,rich?.profile), nav, 'About.html', nonce, name) };
+		yield { path: 'About.html', html: renderDocument('About this wiki', about(name,snapshot,rich?.info,rich?.profile), nav, 'About.html', nonce, name) };
 		const entries = snapshot.attachments.map(asset => {
 			const href = escapeHtml(relativeHref('Files.html', outputPath(asset)));
 			const preview = rich?.drawings?.get(asset);

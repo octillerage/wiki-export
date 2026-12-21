@@ -1,0 +1,151 @@
+import { Modal, type App } from 'obsidian';
+import type { PackingUpdate } from './progress.ts';
+
+function formatSize(bytes:number) {
+	const unit = Math.min(4,Math.floor(Math.log(Math.max(1,bytes))/Math.log(1024)));
+	return (bytes/1024**unit).toFixed(unit ? 1 : 0)+' '+['B','KB','MB','GB','TB'][unit]!;
+}
+
+export class ExportDialog extends Modal {
+	private readonly phase = this.contentEl.createDiv({cls:'we-phase',attr:{role:'status'}});
+	private readonly percent = this.phase.createSpan();
+	private readonly task = this.phase.createSpan();
+	private readonly bar = this.contentEl.createEl('progress',{attr:{max:'100','aria-label':'Export progress'}});
+	private readonly detail = this.contentEl.createDiv({cls:'we-detail'});
+	private readonly stats = this.contentEl.createDiv({cls:'we-stats'});
+	private readonly files = this.metric('Files packed');
+	private readonly size = this.metric('Estimated ZIP');
+	private readonly time = this.metric('Time left');
+	private readonly actions = this.contentEl.createDiv({cls:'modal-button-container'});
+	private readonly cancel = this.actions.createEl('button',{text:'Cancel export'});
+	private total = 0;
+	private started = 0;
+	private last = 0;
+	private done = false;
+
+	constructor(app:App, private control:AbortController) {
+		super(app);
+		this.setTitle('Export wiki');
+		this.modalEl.addClass('wiki-export-progress');
+		this.task.setText('Reading notes…');
+		this.cancel.onclick=()=>this.stop();
+		this.scope.register([], 'Escape',()=>{ if (this.done) this.close(); else this.stop(); return false; });
+	}
+
+	private metric(label:string) {
+		const box=this.stats.createDiv();
+		box.createDiv({text:label});
+		return box.createEl('strong',{text:'Calculating…'});
+	}
+
+	private stop() {
+		if (this.done) return;
+		this.cancel.disabled=true;
+		this.task.setText('Cancelling…');
+		this.detail.setText('Cleaning up temporary files');
+		this.control.abort();
+	}
+
+	onClose() { this.stop(); }
+	private finish(title:string) {
+		this.done=true;
+		this.setTitle(title);
+		this.actions.empty();
+		const close=this.actions.createEl('button',{text:'Close'});
+		close.onclick=()=>this.close();
+		close.focus();
+	}
+
+	complete(result:{target:string;count:number;warnings:{sourcePath:string;link:string}[]},bytes?:number) {
+		this.finish('Export complete');
+		this.percent.setText('100%');
+		this.bar.value=100;
+		this.task.setText('Wiki saved');
+		this.detail.addClass('we-result');
+		this.detail.setText(result.target);
+		this.stats.empty();
+		this.metric('Notes exported').setText(result.count.toLocaleString());
+		this.metric('ZIP size').setText(bytes===undefined?'Unavailable':formatSize(bytes));
+		this.metric('Unresolved links').setText(result.warnings.length.toLocaleString());
+		const info=this.contentEl.createDiv({cls:'we-info'});
+		this.actions.before(info);
+		if (result.warnings.length) {
+			const details=info.createEl('details');
+			details.createEl('summary',{text:'Review unresolved links'});
+			const list=details.createEl('ul');
+			for (const warning of result.warnings.slice(0,100)) {
+				list.createEl('li',{text:warning.sourcePath+' → '+warning.link});
+			}
+			if (result.warnings.length>100) details.createDiv({text:'Showing the first 100 links.'});
+		}
+		info.createDiv({text:'Extract the ZIP, then open Open Wiki.html.'});
+		const reveal=this.actions.createEl('button',{text:'Show in folder',cls:'mod-cta'});
+		reveal.onclick=()=>{
+			try {
+				type Shell={showItemInFolder:(path:string)=>void};
+				const electron=window.require('electron') as {
+					shell?:Shell;
+					remote?:{shell?:Shell;getCurrentWindow?:()=>{blur:()=>void}};
+				};
+				const shell=electron.shell??electron.remote?.shell;
+				if (!shell) throw new Error();
+				// Let Explorer take focus while keeping the completed export dialog available.
+				const host=this.modalEl.ownerDocument.defaultView;
+				try {
+					const current=electron.remote?.getCurrentWindow?.();
+					if (current) current.blur();
+					else host?.blur();
+				} catch {
+					host?.blur();
+				}
+				shell.showItemInFolder(result.target);
+			} catch {
+				info.createDiv({text:'Could not open File Explorer. Copy the path above to locate your ZIP.'});
+				reveal.disabled=true;
+			}
+		};
+	}
+
+	failed(error:unknown) {
+		const cancelled=this.control.signal.aborted;
+		this.finish(cancelled?'Export cancelled':'Export failed');
+		this.phase.remove();
+		this.bar.remove();
+		this.stats.remove();
+		this.detail.addClass('we-result');
+		this.detail.setText(cancelled?'No new ZIP was saved.':String(error));
+	}
+
+	reading(file:string) {
+		this.detail.setText(file);
+	}
+
+	prepare(notes:number, attachments:number, estimate:number) {
+		this.total=notes+attachments;
+		this.files.setText('0 / '+this.total.toLocaleString());
+		this.task.setText('Preparing wiki…');
+		this.detail.setText(notes.toLocaleString()+' notes · '+attachments.toLocaleString()+' attachments');
+		this.size.setText('≈ '+formatSize(estimate));
+	}
+
+	update(data:PackingUpdate) {
+		if (this.control.signal.aborted) return;
+		const now=performance.now();
+		if (!this.started) this.started=now;
+		if (now-this.last<100 && data.phase==='packing' && data.completed<this.total && this.last) return;
+		this.last=now;
+		const pct=Math.floor(data.fraction*100);
+		this.bar.value=pct;
+		this.percent.setText(pct+'%');
+		this.files.setText(data.completed.toLocaleString()+' / '+this.total.toLocaleString());
+		this.task.setText({packing:'Packing wiki',checking:'Checking archive',saving:'Saving wiki'}[data.phase]);
+		this.detail.setText(data.file || (data.phase==='checking'?'Verifying ZIP contents':'Checking destination'));
+		this.size.setText((data.phase==='packing'?'≈ ':'')+formatSize(data.size));
+		const elapsed=(now-this.started)/1000;
+		if (data.phase==='saving') this.time.setText('Finishing…');
+		else if (elapsed>=1 && data.fraction>0) {
+			const left=Math.ceil(elapsed*(1-data.fraction)/data.fraction);
+			this.time.setText(left<5?'Under 5s':left<60?'≈ '+left+'s':'≈ '+Math.floor(left/60)+'m '+left%60+'s');
+		}
+	}
+}

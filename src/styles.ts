@@ -1,4 +1,8 @@
 export const wikiCss = `
+.wiki-storage > div {overflow-x:auto}
+.wiki-storage table {width:100%;font-variant-numeric:tabular-nums;font-size:.9em}
+.wiki-storage :is(th,td):not(:first-child) {text-align:right;white-space:nowrap}
+.wiki-storage td:first-child {overflow-wrap:anywhere}
 :root { color-scheme: light; font: 16px/1.6 system-ui, sans-serif; color: #192f46; background: #fff }
 * { box-sizing: border-box }
 body { margin: 0 }
@@ -73,4 +77,50 @@ main .properties dl { display: grid; grid-template-columns: minmax(6em, 30%) 1fr
 main .properties dt { font-weight: 600 }
 main .properties dd { margin: 0; white-space: pre-wrap }
 main .linked-notes td:nth-child(n+2) { white-space: nowrap }
+.wa-overview,.wa-guide,.wa-panel {--wa:var(--wiki-accent,#075fa7);--rule:color-mix(in srgb,currentColor 20%,transparent);font-variant-numeric:tabular-nums}
+.wa-guide,.wa-panel .wiki-storage {margin-top:0;border-top:0}
+@media(max-width:42rem){body > .layout:has(.wa-overview) > nav {align-self:stretch;width:100%}}
+.wa-overview {margin-top:0;padding:clamp(16px,3vw,28px);border:1px solid var(--rule);border-radius:12px;background:transparent;position:relative;overflow:hidden}
+.wa-top,.wa-actions {display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.9em}
+.wa-top {justify-content:space-between;margin-bottom:.6rem}.wa-top a {white-space:nowrap}
+.wa-top a {font-weight:600;text-underline-offset:4px}
+main .wa-overview h2 {font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.17;letter-spacing:-.035em;margin:0;padding:0;border:0;color:inherit}
+.wa-date,.wa-meta {font-size:.87em;opacity:.85}
+.wa-counts {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:1.3rem 0;padding:1rem 0;border-block:1px solid var(--rule);font-size:.88em;line-height:1.4}
+.wa-counts div+div {border-left:1px solid var(--rule);padding-left:clamp(8px,2vw,24px)}
+.wa-counts strong {display:block;font-size:1.65em;color:inherit;line-height:1.2;margin-bottom:.2em}
+main .wa-actions a {display:inline-block;border:1px solid var(--rule);padding:.5em 1em;border-radius:8px;text-decoration:none;font-weight:600;color:inherit}
+main .wa-actions a:first-child {background:var(--wa);color:var(--paper,white)}
+main .wa-actions a:hover {outline:2px solid var(--wa);outline-offset:2px}
+main .wa-guide h2 {font-size:1.15em;margin:1.5em 0 .4em}
+main .wa-guide p {margin:.55em 0}
+main .wa-guide {padding-bottom:1.2em}
+main .wa-panel,main .wa-panel details {
+	--pad:clamp(14px,2vw,20px);
+	padding:0 var(--pad);margin-block:0 10px;border:1px solid var(--rule);
+	border-radius:12px;overflow:hidden;background:transparent;box-shadow:none
+}
+main .wa-panel details {--pad:14px;margin-block:8px;font-size:.94rem}
+main .wa-panel summary {
+	display:block;list-style:none;cursor:pointer;color:inherit;font-weight:600;
+	margin:0 calc(-1 * var(--pad));padding:14px var(--pad);background:transparent;
+	border:0;box-shadow:none;line-height:1.45
+}
+main .wa-panel summary::-webkit-details-marker {display:none}
+main .wa-panel summary::marker {content:""}
+main .wa-panel summary::before,main .wa-panel summary::after {content:none}
+main .wa-panel summary:hover,main .wa-panel summary:focus-visible {background:color-mix(in srgb,var(--wa) 9%,transparent);outline-offset:-3px}
+main .wa-panel[open]>summary,main .wa-panel details[open]>summary {border-bottom:1px solid var(--rule);margin-bottom:12px}
+main .wa-panel :is(.vault-profile,.wiki-storage) {margin:0 0 18px;padding:0;background:transparent;border:0}
+main .wa-panel :is(h2,h3) {font-size:1.06rem;line-height:1.4;letter-spacing:normal;color:inherit;border:0;padding:0;margin:1.35rem 0 .55rem}
+main .wa-panel :is(p,li) {font-size:.94rem;line-height:1.55}
+main .wa-panel ul {list-style:disc outside;margin:1rem 0;padding:0;padding-inline-start:1.35rem}
+main .wa-panel ul > li {margin:0;padding:0;text-indent:0;overflow-wrap:anywhere}
+main .wa-panel :is(.vp-hero,.vp-colors>div,pre) {background:transparent;box-shadow:none;border:1px solid var(--rule);border-radius:10px;color:inherit}
+main .wa-panel .vp-item pre {padding:12px}
+main .wa-panel .vp-line {padding-inline:0}
+main .wa-panel .vp-hero strong {color:inherit;font-size:1.1rem}
+main .wa-panel button:hover {background:color-mix(in srgb,var(--wa) 9%,transparent)}
+main .wa-panel:last-of-type {margin-bottom:2rem}
+@media(max-width:520px){.wa-counts {font-size:.78em;grid-template-columns:.7fr 1fr 1fr}.wa-actions a {flex:1 1 auto;text-align:center}.wa-overview .wa-actions a {padding:.5em}.wa-top {font-size:.82em}}
 `;

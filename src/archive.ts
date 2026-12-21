@@ -1,3 +1,5 @@
+import { StorageReport } from './storage.ts';
+import type { PackingMeter } from './progress.ts';
 import { graphStyle } from './graph-style.ts';
 import { searchScript, searchShortcut } from './search.ts';
 import { searchStyle } from './search-style.ts';
@@ -68,7 +70,7 @@ export async function zipTarget(vault: string, destination: string) {
 	return target;
 }
 
-async function buildZip(path: string, vault: string, snapshot: Snapshot, name: string, css: string, signal: AbortSignal, rich?: RichContent) {
+async function buildZip(path: string, vault: string, snapshot: Snapshot, name: string, css: string, signal: AbortSignal, rich?: RichContent, meter?: PackingMeter) {
 	const zip = new ZipFile();
 	const output = zip.outputStream as Readable;
 	const seen = new Set<string>();
@@ -81,18 +83,29 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 		active?.destroy(error);
 	});
 
-	async function add(entry: string, content: string | Uint8Array | AsyncIterable<Buffer>, compress = true) {
+	const storage=new StorageReport();
+	async function add(entry: string, content: string | Uint8Array | AsyncIterable<Buffer>, compress = true, owner = '', extra = false) {
 		signal.throwIfAborted();
 		if (failure) throw failure;
 		outputPath(entry);
 		const key = entry.normalize().toLowerCase();
 		if (seen.has(key) || Buffer.byteLength(entry) > 65535) throw new Error('Invalid ZIP entry: ' + entry);
 		seen.add(key);
-		const input = Readable.from(typeof content === 'string' || content instanceof Uint8Array ? [Buffer.from(content)] : content, { objectMode: false });
+		const source=typeof content === 'string' || content instanceof Uint8Array ? [Buffer.from(content)] : content;
+		let bytes=0;
+		async function* measured() {
+			for await (const chunk of source) {
+				bytes+=chunk.length;
+				yield chunk;
+			}
+		}
+		const input=Readable.from(measured(), { objectMode:false });
 		active = input;
 		try {
 			zip.addReadStream(input, entry, {compressionLevel: compress ? 3 : 0});
 			await finished(input, { cleanup: true });
+			storage.record(entry,owner,bytes,extra);
+			meter?.entry(entry,destination.bytesWritten,entry.startsWith('pages/'));
 		} finally {
 			active = undefined;
 			input.destroy();
@@ -108,12 +121,12 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 			const svg = drawingSvg(source);
 			if (!svg) return;
 			const out = 'drawings/' + path + '.svg';
-			await add(out, svg);
+			await add(out, svg,true,path,true);
 			drawings.set(path, out);
 		}
 		for (const note of snapshot.notes) {
 			if (!/\.excalidraw\.md$/i.test(note.path) && !/^excalidraw-plugin:/m.test(note.markdown)) continue;
-			await add('sources/' + note.path, note.markdown);
+			await add('sources/' + note.path, note.markdown,true,note.path,true);
 			await preview(note.path, note.markdown);
 		}
 		for (const path of snapshot.attachments) {
@@ -128,7 +141,7 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 						const page = await iterator.next().catch(() => undefined);
 						if (!page || page.done) break;
 						const entry = 'pdf/' + pages.size + '/' + (list.length + 1) + '.jpg';
-						await add(entry, page.value.bytes);
+						await add(entry, page.value.bytes,true,path,true);
 						list.push({path: entry, width: page.value.width, height: page.value.height});
 					}
 				} finally {
@@ -141,33 +154,40 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 
 		const downloads: [string, string[]][] = [];
 		let part = 0;
-		async function downloadable(path: string, source: string | Buffer) {
+		async function downloadable(path: string, source: string | Buffer, owner:string) {
 			const scripts: string[] = [];
 			const size = typeof source === 'string' ? (await stat(source)).size : source.length;
 			const limit = 16 * 1024 * 1024;
 			for (let start = 0; start < size || start === 0; start += limit) {
 				const script = 'downloads/' + part++ + '.js';
 				const bytes = typeof source === 'string' ? createReadStream(source, {start, end: start + limit - 1}) : [source.subarray(start, start + limit)];
-				await add(script, downloadPayload(bytes), size <= limit);
+				await add(script, downloadPayload(bytes), size <= limit,owner,true);
 				scripts.push(script);
 			}
 			downloads.push([relativeHref('Open Wiki.html', path), scripts]);
 		}
 		for (const asset of snapshot.attachments) {
 			const path = await sourceFile(vault, asset);
-			await add(outputPath(asset), createReadStream(path), !/\.(?:png|jpe?g|zip|mp4|webp|pdf|avif)$/i.test(asset));
-			await downloadable(outputPath(asset), path);
+			await add(outputPath(asset), createReadStream(path), !/\.(?:png|jpe?g|zip|mp4|webp|pdf|avif)$/i.test(asset),asset);
+			await downloadable(outputPath(asset), path,asset);
+			meter?.entry(outputPath(asset),destination.bytesWritten,true);
 		}
 		for (const note of snapshot.notes) {
 			if (/\.excalidraw\.md$/i.test(note.path) || /^excalidraw-plugin:/m.test(note.markdown)) {
-				await downloadable('sources/' + note.path, Buffer.from(note.markdown));
+				await downloadable('sources/' + note.path, Buffer.from(note.markdown),note.path);
 			}
 		}
 		const extra = css.includes('--wiki-retroma:1;') ? '\n;(' + retromaReader.toString() + ')();' : '';
 		const profileScript = rich?.profile ? '\n;(' + profileReader.toString() + ')();' : '';
 		await add('reader.js', readerScript(snapshot.notes, downloads, snapshot.backlinks) + extra + profileScript + '\n;(' + searchShortcut.toString() + ')();');
 		await add('search.js', searchScript(snapshot.notes));
-		for (const page of renderPages(snapshot, name, nonce, render)) await add(page.path, page.html);
+		const notePaths=new Map(snapshot.notes.map(n=>[outputPath(n.path),n.path]));
+		let about='';
+		for (const page of renderPages(snapshot, name, nonce, render)) {
+			if (page.path==='About.html') about=page.html;
+			else await add(page.path,page.html,true,notePaths.get(page.path));
+		}
+		if (about) await add('About.html',storage.page(about));
 
 		// Reserve the comment before hashing so previous ZIP32 exports stay compatible.
 		zip.end({ forceZip64Format: false, comment: '0'.repeat(64) });
@@ -176,10 +196,14 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 		const file = await open(path, 'r+');
 		try {
 			const offset = (await file.stat()).size - 64;
+			let checked=0;
+			meter?.check(offset+64,checked);
 			const hash = fingerprint(vault);
 			for await (const chunk of file.createReadStream({ end: offset - 1, autoClose: false })) {
 				signal.throwIfAborted();
 				hash.update(chunk as Buffer);
+				checked+=(chunk as Buffer).length;
+				meter?.check(offset+64,checked);
 			}
 			const { bytesWritten } = await file.write(hash.digest('hex'), offset, 'ascii');
 			if (bytesWritten !== 64) throw new Error('Incomplete ZIP comment.');
@@ -193,7 +217,7 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 	}
 }
 
-export async function exportZip(vault: string, destination: string, snapshot: Snapshot, name: string, css = '', signal = new AbortController().signal, rich?: RichContent) {
+export async function exportZip(vault: string, destination: string, snapshot: Snapshot, name: string, css = '', signal = new AbortController().signal, rich?: RichContent, meter?: PackingMeter) {
 	signal.throwIfAborted();
 	if (snapshot.uncached.length) throw new Error('Wait for indexing to finish: ' + snapshot.uncached[0]);
 	const source = await realpath(vault);
@@ -202,7 +226,8 @@ export async function exportZip(vault: string, destination: string, snapshot: Sn
 	const work = await mkdtemp(win32.join(win32.dirname(target), '.wiki-export-'));
 	const staged = win32.join(work, 'new.zip');
 	try {
-		await buildZip(staged, source, snapshot, name, css, signal, rich);
+		await buildZip(staged, source, snapshot, name, css, signal, rich, meter);
+		meter?.save();
 		if (await zipTarget(source, destination) !== target || await previousZip(target, source, signal) !== previous) {
 			throw new Error('Destination changed during export.');
 		}

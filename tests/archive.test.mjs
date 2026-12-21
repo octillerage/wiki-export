@@ -128,3 +128,36 @@ test('interrupted ZIP staging preserves the previous export and allows retry', a
 	assert.ok(unzipSync(await readFile(path))['pages/Recovered.html']);
 	assert.deepEqual(await readFile(partial), bytes);
 });
+
+test('progress counts sources once, reports real ZIP bytes and reconciles extracted storage',async t=>{
+	const {root,vault}=await fixture(t);
+	const {packingMeter}=await import('../src/progress.ts');
+	const updates=[];
+	const path=join(root,'Test.zip');
+	const meter=packingMeter(new Map([['pages/Home.html',2000],['assets/diagram.png',6]]),u=>updates.push(u));
+	await exportZip(vault,path,snapshot(['Home'],['diagram.png']),'Test','',undefined,undefined,meter);
+	const zip=await readFile(path);
+	const entries=unzipSync(zip);
+	const total=Object.values(entries).reduce((sum,data)=>sum+data.length,0);
+	const about=Buffer.from(entries['About.html']).toString();
+	assert(about.includes(total.toLocaleString('en-US')+' bytes'));
+	assert.match(about,/Offline download copies/);
+	assert.match(about,/diagram\.png<\/td><td>3 B/);
+	assert.equal(updates.at(-1).bytes,zip.length);
+	assert.equal(updates.at(-1).completed,2);
+	assert.equal(updates.at(-1).phase,'saving');
+	assert(updates.every((u,i)=>u.completed<=2&&u.fraction>=(updates[i-1]?.fraction??0)));
+});
+
+test('cancel from live progress leaves the existing archive untouched',async t=>{
+	const {root,vault}=await fixture(t);
+	const {packingMeter}=await import('../src/progress.ts');
+	const path=join(root,'Test.zip');
+	await exportZip(vault,path,snapshot(),'Original');
+	const before=await readFile(path);
+	const abort=new AbortController();
+	const meter=packingMeter(new Map([['pages/Home.html',2000]]),u=>{if(u.completed)abort.abort();});
+	await assert.rejects(exportZip(vault,path,snapshot(),'Next','',abort.signal,undefined,meter),{name:'AbortError'});
+	assert.deepEqual(await readFile(path),before);
+	assert.deepEqual((await readdir(root)).sort(),['Test.zip','Vault']);
+});

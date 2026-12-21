@@ -1,3 +1,5 @@
+import { ExportDialog } from './export-dialog.ts';
+import { packingMeter } from './progress.ts';
 import { vaultProfile } from './vault-info.ts';
 import { samplePalette } from './palette.ts';
 import { configuredHome, exportInfo, findHome, isHomeCandidate } from './home.ts';
@@ -5,7 +7,7 @@ import { rasterize, type PdfLibrary } from './pdf.ts';
 import { outputPath, relativeHref } from './paths.ts';
 import { prepareRich, type Prism, type Mermaid } from './rich.ts';
 import { AbstractInputSuggest, type App, apiVersion, loadPdfJs, loadPrism, loadMermaid, FileSystemAdapter, Notice, Plugin, PluginSettingTab, Setting } from 'obsidian';
-import { realpath } from 'node:fs/promises';
+import { realpath, stat } from 'node:fs/promises';
 import { win32 } from 'node:path';
 import { exportZip, zipTarget } from './archive.ts';
 import { sourceFile } from './destination.ts';
@@ -117,7 +119,7 @@ export default class WikiExportPlugin extends Plugin {
 		}
 		const control = new AbortController();
 		this.active = control;
-		let progress: Notice | undefined;
+		let progress: ExportDialog | undefined;
 		try {
 			const dialog = (window.require('electron') as { remote: { dialog: SaveDialog } }).remote.dialog;
 			const selection = await dialog.showSaveDialog({
@@ -125,30 +127,41 @@ export default class WikiExportPlugin extends Plugin {
 				filters: [{ name: 'ZIP archive', extensions: ['zip'] }],
 			});
 			if (selection.canceled || !selection.filePath || control.signal.aborted) return;
-			const message = createFragment();
-			const label = message.createSpan({ text: 'Reading notes… ' });
-			message.createEl('button', { text: 'Cancel' }).onclick = () => control.abort();
-			progress = new Notice(message, 0);
-			const result = await this.exportTo(selection.filePath, control.signal, () => { label.textContent = 'Packing wiki… '; });
-			const warning = result.warnings.length ? '\nUnresolved links: ' + result.warnings.length : '';
-			new Notice('Exported ' + result.count + ' notes to ' + result.target + '\nExtract and open Open Wiki.html.' + warning, 15000);
+			progress = new ExportDialog(this.app, control);
+			progress.open();
+			const result = await this.exportTo(selection.filePath, control.signal, progress);
+			const bytes = await stat(result.target).then(file=>file.size).catch(()=>undefined);
+			progress.complete(result,bytes);
 		} catch (error) {
-			new Notice(control.signal.aborted ? 'Export cancelled.' : 'Export failed: ' + String(error), 15000);
+			if (!progress && !control.signal.aborted) {
+				progress = new ExportDialog(this.app,control);
+				progress.open();
+			}
+			progress?.failed(error);
 		} finally {
-			progress?.hide();
 			this.active = undefined;
 		}
 	}
 
-	async exportTo(destination: string, signal = new AbortController().signal, packing?: () => void) {
+	async exportTo(destination: string, signal = new AbortController().signal, progress?: ExportDialog) {
 		const { vault } = this.app;
 		if (!(vault.adapter instanceof FileSystemAdapter)) throw new Error('Local vault required.');
 		const root = await realpath(vault.adapter.getBasePath());
 		await zipTarget(root, destination);
 		const snapshot = await snapshotVault(this.app, async path => {
 			signal.throwIfAborted();
+			progress?.reading(path);
 			await sourceFile(root, path);
 		});
+		signal.throwIfAborted();
+		const weights = new Map<string,number>();
+		for (const note of snapshot.notes) weights.set(outputPath(note.path),2048+Math.ceil(Buffer.byteLength(note.markdown)*.6));
+		for (const asset of snapshot.attachments) {
+			const bytes=vault.getFileByPath(asset)?.stat.size ?? 0;
+			weights.set(outputPath(asset),Math.max(1,Math.ceil(bytes*(bytes>16777216?2.34:2))));
+		}
+		progress?.prepare(snapshot.notes.length,snapshot.attachments.length,[...weights.values()].reduce((a,b)=>a+b,0));
+		const meter=progress ? packingMeter(weights,data=>progress.update(data)) : undefined;
 		const images = new Map<string, string>();
 		for (const asset of snapshot.attachments) {
 			if (!/\.(png|jpe?g|webp|gif|avif|bmp)$/i.test(asset)) continue;
@@ -166,8 +179,9 @@ export default class WikiExportPlugin extends Plugin {
 		}
 		rich.info = exportInfo(this.app, this.manifest, apiVersion, savedHome(this.app));
 		rich.profile = await vaultProfile(root, vault.configDir, rich.info, samplePalette(document));
-		packing?.();
-		const target = await exportZip(root, destination, snapshot, vault.getName(), css, signal, rich);
+		signal.throwIfAborted();
+		meter?.start('Checking destination');
+		const target = await exportZip(root, destination, snapshot, vault.getName(), css, signal, rich, meter);
 		return { target, count: snapshot.notes.length, warnings: snapshot.warnings };
 	}
 }

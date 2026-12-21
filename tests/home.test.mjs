@@ -40,10 +40,15 @@ test('home uses the correct relative links, keeps the file catalog off-page and 
 	const about = pages.get('About.html');
 	for (const text of ['Wiki Export 0.2.0','Obsidian 1.15.1','A &lt;B&gt; 1.2 · Enabled','Other 3 · Disabled','search · Enabled']) assert.ok(about.includes(text),text);
 	assert.doesNotMatch(about,/private/);
-	assert.match(about,/An Obsidian wiki export/);
+	assert.match(about,/Created with Obsidian/);
+	assert.match(about,/>View Wiki Export on GitHub<\/a>/);
+	assert.doesNotMatch(about,/Offline wiki|↗/);
+	assert.ok(about.includes('href="https://github.com/octillerage/wiki-export" target="_blank" rel="noopener noreferrer"'));
+	assert.ok(about.indexOf('Search notes') < about.indexOf('Core plugins'));
+	assert.ok(about.includes('<details class="wa-panel">'));
 	assert.ok(about.includes('<time datetime="2026-06-05T12:34:56.000Z">' + info.exportedLocal + '</time>'));
 	assert.match(info.exportedLocal,/GMT/);
-	assert.doesNotMatch(deep,/An Obsidian wiki export/i);
+	assert.doesNotMatch(deep,/Created with Obsidian/i);
 });
 
 test('ambiguous vault opens with search instructions and a bounded homepage', () => {
@@ -113,5 +118,13 @@ test('a saved path overrides automatic choices until cleared, missing or a drawi
 	assert.match(renderPages(graph,'Vault','nonce',{info,diagrams:new Map()}).next().value.html,/Selected landing page/);
 	for (const path of ['',undefined,'Gone.md','Map.excalidraw.md']) {
 		assert.equal(findHome(graph.notes,'Vault','Home.md',path).path,'A/Home.md');
+	}
+});
+
+test('About shows the active color scheme alongside the vault theme',()=>{
+	for (const mode of ['Dark','Light']) {
+		const profile={theme:'Default',palette:{Mode:mode},appearance:{},manifest:{},files:{},community:[],requirements:{},snippets:[],manual:[],notes:[]};
+		const pages=[...renderPages(snapshot(),'Vault','nonce',{profile,diagrams:new Map()})];
+		assert.ok(pages.find(p=>p.path==='About.html').html.includes('Theme: Default '+mode));
 	}
 });
