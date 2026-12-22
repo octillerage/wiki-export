@@ -11,6 +11,8 @@ import type { snapshotVault } from './plan.ts';
 export type Snapshot = Awaited<ReturnType<typeof snapshotVault>>;
 type Note = Snapshot['notes'][number];
 const md = new MarkdownIt({ html: false, linkify: false });
+md.renderer.rules.table_open = (tokens,index) => '<div class="note-table" tabindex="0" role="region" aria-label="Table ' + tokens[index]!.attrGet('data-number') + '"><table>';
+md.renderer.rules.table_close = () => '</table></div>';
 export const escapeHtml = (value: string) => md.utils.escapeHtml(value).replaceAll("'", '&#39;');
 
 export type RichContent = {
@@ -21,7 +23,7 @@ export type RichContent = {
 	drawings?: Map<string, string>;
 	renderDrawing?: (path:string)=>Promise<string>;
 	drawingWarnings?: string[];
-	pdf?: (file: string, signal: AbortSignal) => AsyncIterable<PageImage>;
+	pdf?: (file: string, signal: AbortSignal, page?: number) => AsyncIterable<PageImage>;
 	pages?: Map<string, {path: string; width: number; height: number}[]>;
 	highlight?: (source: string, language: string) => string;
 };
@@ -203,6 +205,10 @@ export function renderArticle(note: Note, outputs: Snapshot['outputs'], rich?: R
 
 	const env = {};
 	const tokens = md.parse(articleBody(note), env);
+	let tableNumber=0;
+	for (const token of tokens) {
+		if (token.type==='table_open') token.attrSet('data-number',String(++tableNumber));
+	}
 	const used = new Set<string>();
 	const first = tokens[0];
 	const title = note.path.slice(note.path.lastIndexOf('/') + 1, -3);
@@ -219,7 +225,17 @@ export function renderArticle(note: Note, outputs: Snapshot['outputs'], rich?: R
 			if (!host || host === 'Open Wiki.html') block.attrSet('id', id);
 		}
 		if (rich && block.type === 'fence') renderFence(block, rich, note, from, notes);
-		if (block.type === 'inline' && tokens[i - 1]?.type === 'paragraph_open') decorate(block, tokens[i - 2]);
+		if (block.type === 'inline' && tokens[i - 1]?.type === 'paragraph_open') {
+			const path=block.content.trim();
+			// Use Markdown source so the leading pair of backslashes survives escaping.
+			if (/^\\\\[\w-]+(?:\.[\w-]+)*\\[^\\/:*?"<>|\r\n]+(?:\\[^\\/:*?"<>|\r\n]+)*\\?$/.test(path)
+				&& !path.split('\\').some(part=>part==='.' || part==='..')) {
+				block.type='html_inline';
+				block.content='<code class="share-path">'+escapeHtml(path)+'</code> <button type="button" class="copy-path">Copy path</button>';
+				continue;
+			}
+			decorate(block, tokens[i - 2]);
+		}
 		let linked = false;
 		for (const token of block.children ?? []) {
 			if (token.type === 'link_open') linked = true;

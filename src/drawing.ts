@@ -4,6 +4,8 @@ type Shape = {
 	type: string; x: number; y: number; width: number; height: number; angle?: number;
 	strokeWidth?: number; strokeColor?: string; backgroundColor?: string; fontSize?: number;
 	isDeleted?: boolean; text?: string; points?: number[][]; fileId?: string;
+	scale?: number[];
+	crop?: {x:number;y:number;width:number;height:number;naturalWidth:number;naturalHeight:number};
 };
 
 function color(value: unknown, fallback: string) {
@@ -36,7 +38,18 @@ function shape(s: Shape, files: Record<string, { dataURL?: string }>) {
 		case 'image': {
 			const data = files[s.fileId ?? '']?.dataURL;
 			if (typeof data !== 'string' || !/^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/]+=*$/i.test(data)) return '';
-			body = '<image href="' + data + '" width="' + w + '" height="' + h + '"/>';
+			const crop=s.crop;
+			if (crop && [crop.x,crop.y,crop.width,crop.height,crop.naturalWidth,crop.naturalHeight].every(Number.isFinite)
+				&& crop.x>=0 && crop.y>=0 && crop.width>0 && crop.height>0
+				&& crop.x+crop.width<=crop.naturalWidth && crop.y+crop.height<=crop.naturalHeight) {
+				const box=[crop.x,crop.y,crop.width,crop.height].join(' ');
+				body='<svg overflow="hidden" width="'+w+'" height="'+h+'" viewBox="'+box+'" preserveAspectRatio="none">'+
+					'<image href="'+data+'" width="'+crop.naturalWidth+'" height="'+crop.naturalHeight+'" preserveAspectRatio="none"/></svg>';
+			} else {
+				body = '<image href="' + data + '" width="' + w + '" height="' + h + '"/>';
+			}
+			const flipX=s.scale?.[0]===-1,flipY=s.scale?.[1]===-1;
+			if (flipX||flipY) body='<g transform="translate('+(flipX?w:0)+' '+(flipY?h:0)+') scale('+(flipX?-1:1)+' '+(flipY?-1:1)+')">'+body+'</g>';
 			break;
 		}
 		case 'text': {
@@ -84,7 +97,7 @@ export function drawingSvg(source: string, images:Record<string,{dataURL:string}
 		let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
 		for (const s of shapes) {
 			const x=bounded(s.x),y=bounded(s.y),cx=bounded(s.width)/2,cy=bounded(s.height)/2;
-			const angle=bounded(s.angle)*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
+			const angle=bounded(s.angle),cos=Math.cos(angle),sin=Math.sin(angle);
 			const include=(px:number,py:number)=>{
 				const dx=px-cx,dy=py-cy;
 				const a=x+cx+dx*cos-dy*sin,b=y+cy+dx*sin+dy*cos;

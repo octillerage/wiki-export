@@ -6,11 +6,18 @@
 
 **Turn an Obsidian vault into a searchable wiki that opens offline.** Send one ZIP. Your reader extracts it and opens **Open Wiki.html** in a browser. They can follow links, preview PDFs and explore the graph without installing Obsidian or running a server.
 
-**Windows desktop** · **Obsidian 1.14.4+** · **[v0.3.13](https://github.com/octillerage/wiki-export/releases/tag/0.3.13)**
+**Windows desktop** · **Obsidian 1.14.4+** · **[v0.3.14](https://github.com/octillerage/wiki-export/releases/tag/0.3.14)**
 
-Explore image zoom and pan, standalone attachments and Excalidraw previews. Enable Excalidraw before exporting for best results. For network vaults, save the ZIP on a local drive.
+## What’s new in 0.3.14
 
-[Install](#install) · [Export a wiki](#export-a-wiki) · [Explore the graph](#explore-the-graph) · [Supported themes](#supported-themes) · [Build from source](#build-from-source)
+- **Sticky navigation.** Quick search, Search notes and Graph stay within reach on long notes. Toolbar buttons sit together on the left. Closing Graph keeps your reading position.
+- **Tables.** Headers stay on one line. Wide tables scroll horizontally, and print layouts wrap text to fit the page.
+- **Scanned PDFs.** Blank previews get a second rendering pass with different image decoding settings and a higher image limit. The completion window groups blank page numbers by file and flags missing previews. The original PDFs remain available.
+- **Excalidraw.** The fallback renderer can use referenced PDF pages behind annotations. It handles cropped and mirrored images, corrects rotated bounds and skips saved previews older than a resolved background PDF.
+- **Files copied into the vault.** Turn on **Include unindexed media** in **Settings → Wiki Export** before using the export button there to scan for additional images, PDFs and drawings. This option is off by default and can include files ignored by Obsidian. Review the export before sharing.
+- **Windows.** Standalone network paths beginning with two backslashes have a **Copy path** button. Copying does not open the share. Locked ZIP destinations now show recovery steps.
+
+[Release notes and compatibility](https://github.com/octillerage/wiki-export/releases/tag/0.3.14) · [Install](#install) · [Export a wiki](#export-a-wiki) · [Explore the graph](#explore-the-graph) · [Supported themes](#supported-themes) · [Build from source](#build-from-source)
 
 ## Install
 
@@ -51,7 +58,7 @@ Explore the same fictional Coastal Atlas vault in light and dark. Click any prev
 
 ### Search notes
 
-Use the sidebar for quick matches. Open **Search notes** for longer previews and filters by folder or tag.
+Use quick search in the top bar for instant matches. Open **Search notes** for longer previews and filters by folder or tag.
 
 | Light | Dark |
 | --- | --- |
@@ -70,7 +77,7 @@ Larger dots have more connections. Select a note in the list or click a dot, the
 ## What travels with your wiki
 
 - **Navigation** — Browse the folder tree, follow internal links and jump back through backlinks.
-- **Search** — Find a title in the sidebar or open full search for previews, folders and tags.
+- **Search** — Find a title in the top bar or open full search for previews, folders and tags.
 - **Rich notes** — Read callouts, checklists and equations alongside images, drawings and PDFs.
 - **Appearance** — Keep sampled colors and typography. Theme details and dynamic plugin views can differ from Obsidian.
 

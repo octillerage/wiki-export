@@ -44,25 +44,43 @@ export const searchMarkup = '<div id="vault-search"><form role="search"><input t
 
 export function searchShortcut() {
 	const header = document.querySelector('header');
-	const input = document.querySelector<HTMLInputElement>('.layout > nav input[type=search]');
+	const input = document.querySelector<HTMLInputElement>('header input[type=search]');
 	const home = header?.querySelector('a');
 	if (!header || !home || !input) return;
 	const link = document.createElement('a');
 	link.className = 'vs-link';
 	const update = () => {
 		const q = input.value.trim();
-		link.href = new URL('Search.html',home.href).href + (q ? '#'+new URLSearchParams({q}).toString() : '');
+		const search=new URL('Search.html',home.href);
+		const params=new URLSearchParams();
+		if(q) params.set('q',q);
+		const base=new URL('.',home.href).href;
+		const here=location.href.split('#')[0]!;
+		if(here.startsWith(base)) params.set('from',here.slice(base.length));
+		search.hash=params.toString();
+		link.href=search.href;
 		link.textContent = q ? 'View all results →' : 'Search notes';
 	};
 	update();
 	input.addEventListener('input',update);
-	input.closest('nav')?.addEventListener('keyup',update);
-	input.closest('nav')?.addEventListener('click',update);
+	input.addEventListener('keyup',update);
+	document.querySelector('.layout > nav')?.addEventListener('keyup',update);
+	document.querySelector('.layout > nav')?.addEventListener('click',update);
 	header.append(link);
 }
 
 function fullSearch(rows: Row[]) {
 	const host = document.getElementById('vault-search')!;
+	const header=document.querySelector('header')!;
+	const close=document.createElement('button');
+	close.className='vs-link';
+	close.textContent='Close search';
+	close.onclick=()=>{
+		if(returnPage) location.replace(returnPage);
+		else header.querySelector('a')?.click();
+	};
+	header.append(close);
+	new ResizeObserver(()=>document.documentElement.style.setProperty('--wiki-bar',Math.ceil(header.getBoundingClientRect().height)+'px')).observe(header);
 	const field = host.querySelector('input')!;
 	const order = host.querySelector('select')!;
 	const status = host.querySelector('strong')!;
@@ -76,6 +94,9 @@ function fullSearch(rows: Row[]) {
 	active.className = 'vs-active';
 	grid.before(active);
 	const params = new URLSearchParams(location.hash.slice(1));
+	const from=params.get('from');
+	// Only return to an exported page, even when opening a copied search URL.
+	const returnPage=rows.find(row=>row.url===from)?.url ?? ['Files.html','About.html','Open%20Wiki.html'].find(url=>url===from);
 	let folder = params.get('folder');
 	let tag = params.get('tag');
 	let titleOnly = params.get('in')==='title';
@@ -109,6 +130,7 @@ function fullSearch(rows: Row[]) {
 		const words = parts.filter(s=>!s.startsWith('#'));
 		const state = new URLSearchParams();
 		if (q) state.set('q',field.value.trim());
+		if (returnPage) state.set('from',returnPage);
 		if (folder!==null) state.set('folder',folder);
 		if (tag) state.set('tag',tag);
 		if (titleOnly) state.set('in','title');

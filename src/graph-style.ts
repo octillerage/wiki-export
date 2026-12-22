@@ -9,7 +9,7 @@ header button[aria-controls="wiki-graph"],.wiki-graph :is(input,button) { paddin
 .wiki-graph[data-list] ul {grid-column:1/-1}
 .wiki-graph button:hover {background:var(--wiki-accent,#14578c);color:var(--paper,white)}
 .wiki-graph .camera span {font-size:13px;margin-left:auto;text-align:right;white-space:nowrap}
-.wiki-graph .camera button:nth-of-type(3),.wiki-graph .camera button:last-of-type {margin-left:8px}
+.wiki-graph .camera button:nth-of-type(4) {margin-left:8px}
 @media(max-width:600px){.wiki-graph .camera span{font-size:12px}}
 .wiki-graph svg { grid-area:2/2;width:100%;height:100%;min-height:0; touch-action:none; cursor:grab; border-radius:6px; background:color-mix(in srgb,var(--wiki-accent,#14578c) 6%,transparent) }
 .wiki-graph line { stroke:currentColor; opacity:.86;stroke-width:.8;stroke-dasharray:5 3 }

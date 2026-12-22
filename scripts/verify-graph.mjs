@@ -12,16 +12,17 @@ const dir=mkdtempSync(join(tmpdir(),'wiki-graph-'));
 const vault=join(dir,'vault');
 mkdirSync(vault);
 const s=snapshot(['Home','A/Overview','B/Overview','MOC/Node.js','Isolated']);
+s.notes.find(note=>note.path==='B/Overview.md').markdown='Before. '.repeat(1200)+'\n\n## Target\n\n'+'After. '.repeat(1200);
 s.backlinks=new Map([['Home.md',new Set(['A/Overview.md'])],['B/Overview.md',new Set(['Home.md'])],['MOC/Node.js.md',new Set(['B/Overview.md'])]]);
 const zip=join(dir,'out.zip');
-await exportZip(vault,zip,s,'Testing',retromaCss((k,f)=>f));
+await exportZip(vault,zip,s,'Testing',process.argv.includes('--default')?'':retromaCss((k,f)=>f));
 for(const [name,content] of Object.entries(unzipSync(readFileSync(zip)))){
  const file=join(dir,name);
  mkdirSync(dirname(file),{recursive:true});writeFileSync(file,content);
 }
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-background-networking']});
 try{
- const p=await browser.newPage({offline:true});
+ const p=await browser.newPage({offline:true,hasTouch:true});
  const errors=[];
  p.setDefaultTimeout(3000);
  p.on('pageerror',e=>errors.push(e.message));
@@ -31,6 +32,30 @@ try{
  const btn=name=>panel.getByRole('button',{name,exact:true});
  const ids=()=>panel.locator('g[data-id]').evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.id)).sort());
  await p.setViewportSize({width:2560,height:1080});await go('pages/Home.html');
+ for(const width of [390,2560]){
+  await p.setViewportSize({width,height:860});
+  await p.evaluate(()=>{const note=document.createElement('p');note.id='long-note';note.textContent='Long note. '.repeat(6000);document.querySelector('main').prepend(note);window.scrollTo(0,1800);});
+  const quick=p.locator('header input');
+  await quick.fill('Overview');
+  await p.waitForFunction(()=>{const nav=document.querySelector('.layout > nav.quick-results');return nav && nav.getBoundingClientRect().top>=document.querySelector('header').getBoundingClientRect().bottom-1 && nav.getBoundingClientRect().top<innerHeight;});
+  assert(await p.evaluate(()=>scrollY>1000 && document.querySelector('header').getBoundingClientRect().top===0 && document.documentElement.scrollWidth<=innerWidth));
+  assert(await p.locator('.layout > nav').evaluate(el=>el.getBoundingClientRect().top>=document.querySelector('header').getBoundingClientRect().bottom-1 && el.getBoundingClientRect().top<innerHeight));
+  await quick.press('ArrowDown');
+  assert(await p.evaluate(()=>document.activeElement.closest('.layout > nav')!==null));
+  await p.keyboard.press('Escape');
+  assert(await quick.evaluate(el=>el===document.activeElement && el.value===''));
+  assert(!await p.locator('header .vs-link').evaluate(el=>new URLSearchParams(el.hash.slice(1)).has('q')));
+  assert(await p.locator('.layout > nav > div:last-child').isVisible());
+  const before=await p.evaluate(()=>scrollY);
+  for(const control of [trigger,btn('Close')]){
+   const box=await control.boundingBox();
+   await p.mouse.click(box.x+box.width/2,box.y+box.height/2);
+  }
+  assert(await panel.isHidden());
+  assert.equal(await p.evaluate(()=>scrollY),before);
+  await p.evaluate(()=>{window.scrollTo(0,0);document.querySelector('#long-note').remove();});
+ }
+ await p.setViewportSize({width:2560,height:1080});
  await trigger.click();
  assert.equal(await panel.getByRole('button',{name:/^(Local|Global)$/}).count(),0);
  const checkLayout=async()=>{
@@ -86,10 +111,62 @@ try{
  await panel.locator('ul button').nth(2).click();
  await panel.locator('g[data-id="2"] circle').click();await p.waitForURL('**/pages/B/Overview.html');
  await trigger.click();await panel.locator('g[data-id="0"]').press('Enter');await p.waitForURL('**/pages/Home.html');
- await p.setViewportSize({width:390,height:844});await go('pages/Isolated.html');await trigger.click();await checkLayout();assert.deepEqual(await ids(),[0,1,2,3,4]);
+ await go('pages/Isolated.html');
+ for(const width of [320,390]){
+  await p.setViewportSize({width,height:844});
+  await trigger.click();await checkLayout();assert.deepEqual(await ids(),[0,1,2,3,4]);
+  const close=btn('Close');
+  const bounds=await close.boundingBox();
+  assert(bounds.x<width/2 && bounds.y>=0 && bounds.y+bounds.height<844);
+  assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await panel.locator('input').press('Tab');
+  assert(await close.evaluate(el=>document.activeElement===el));
+  await close.press('Enter');assert(await panel.isHidden());
+ }
+ await trigger.click();
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
- await btn('Close').click();await p.locator('.layout > nav input').fill('Overview');await p.locator('.vs-link').click();await p.waitForURL('**/Search.html*');
+ await btn('Close').click();await p.locator('header input').fill('Overview');await p.locator('.vs-link').click();await p.waitForURL('**/Search.html*');
  assert.equal(await p.locator('article').count(),2);
+ await p.getByRole('button',{name:'Close search'}).click();
+ await p.waitForURL('**/pages/Isolated.html');
+ await go('Search.html');
+ await p.evaluate(()=>{location.hash='from=https%3A%2F%2Fexample.invalid';location.reload();});
+ await p.waitForLoadState();
+ await p.getByRole('button',{name:'Close search'}).click();
+ await p.waitForURL('**/Open%20Wiki.html');
+ for(const width of [390,1440]){
+  await p.setViewportSize({width,height:844});
+  await p.goto(pathToFileURL(join(dir,'pages/B/Overview.html')).href+'#section-target');
+  await p.waitForFunction(()=>window.scrollY>100);
+  if(width===390){
+   const quick=p.locator('header input');
+   const offset=await p.evaluate(()=>window.scrollY);
+   await p.evaluate(()=>window.scrollTo(0,1800));
+   const box=await quick.boundingBox();
+   await p.touchscreen.tap(box.x+15,box.y+12);
+   await p.keyboard.insertText('Overview');
+   const matches=p.locator('.layout > nav.quick-results');
+   await matches.waitFor();
+   await p.touchscreen.tap(220,650);
+   await matches.waitFor({state:'hidden'});
+   await p.touchscreen.tap(box.x+15,box.y+12);
+   await matches.waitFor();
+   const pos=await matches.boundingBox();
+   assert(pos.y>=box.y+box.height && pos.y<300);
+   await quick.press('Escape');
+   await p.waitForTimeout(120);
+   assert.equal(await p.evaluate(()=>window.scrollY),1800);
+   await p.evaluate(y=>window.scrollTo(0,y),offset);
+  }
+  const anchor=await p.locator('#section-target').boundingBox();
+  const header=await p.locator('header').boundingBox();
+  assert(anchor.y>=header.height-1 && anchor.y<840,JSON.stringify({width,anchor,header}));
+  await p.evaluate(()=>window.scrollBy(0,300));
+  const position=await p.evaluate(()=>scrollY);
+  await p.waitForTimeout(120);
+  assert.equal(await p.evaluate(()=>scrollY),position);
+  await go('Open Wiki.html');
+ }
  await go('Open Wiki.html');await trigger.click();assert.deepEqual(await ids(),[0,1,2,3,4]);
  assert.deepEqual(errors,[]);
 }finally{await browser.close();rmSync(dir,{recursive:true,force:true});}

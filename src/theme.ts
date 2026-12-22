@@ -32,7 +32,7 @@ export function captureTheme(doc: Document, images: ReadonlyMap<string, string> 
 	const input = probe.createEl('input', { type: 'search' });
 	const samples: [string, HTMLElement][] = [
 		['body, main', content], ['header, .layout > nav', nav], ['nav a, summary', item],
-		['nav input, nav button', input], ['main a', article.createEl('a', { cls: 'internal-link' })],
+		['header input, nav input, nav button', input], ['main a', article.createEl('a', { cls: 'internal-link' })],
 		['.callout', article.createDiv('callout')], ['.tag', article.createEl('a', { cls: 'tag' })],
 	];
 	for (const tag of ['p','h1','h2','h3','h4','h5','h6','strong','em','ul','ol','li','pre','code','table','th','td','blockquote','img'] as const) {

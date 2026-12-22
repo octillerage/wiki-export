@@ -132,7 +132,12 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 	const status = document.createElement('small');
 	status.setAttribute('role', 'status');
 	const tree = document.createElement('div');
-	panel.replaceChildren(input, status, results, tree);
+	const header=document.querySelector('header')!;
+	header.append(input);
+	const measure=()=>document.documentElement.style.setProperty('--wiki-bar',Math.ceil(header.getBoundingClientRect().height)+'px');
+	measure();
+	new ResizeObserver(measure).observe(header);
+	panel.replaceChildren(status, results, tree);
 	function link(id: number, label: string) {
 		const a = document.createElement('a');
 		a.textContent = label;
@@ -187,9 +192,12 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 	mount(names, urls, edges, current, root);
 	branch(tree, names.map((_, i) => i), 0);
 	function update() {
+		if (!tree.hidden && input.value.trim()) panel.style.setProperty('--tree-height',panel.getBoundingClientRect().height+'px');
 		results.replaceChildren();
 		status.textContent = '';
 		tree.hidden = Boolean(input.value.trim());
+		panel.classList.toggle('quick-results',tree.hidden);
+		panel.scrollTop=0;
 		if (!tree.hidden) return;
 		const { ids, suggestions } = search(terms, input.value);
 		status.textContent = ids.length ? ids.length + ' results' : 'No matches';
@@ -199,7 +207,7 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 			button.onclick = () => {
 				input.value = input.value.trimEnd().replace(/[\p{L}\p{M}\p{N}]+$/u, term);
 				update();
-				input.focus();
+				input.focus({preventScroll:true});
 			};
 			results.append(button);
 		}
@@ -218,11 +226,15 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 		more();
 	}
 	input.oninput = update;
-	panel.addEventListener('keydown', event => {
+	input.onfocus=input.onclick=()=>panel.classList.toggle('quick-results',tree.hidden);
+	document.addEventListener('pointerdown',event=>{
+		if(event.target instanceof Node && event.target!==input && !panel.contains(event.target)) panel.classList.remove('quick-results');
+	});
+	for (const target of [panel,input]) target.addEventListener('keydown', event => {
 		if (event.key === 'Escape') {
 			input.value = '';
-			update();
-			input.focus();
+			input.dispatchEvent(new Event('input'));
+			input.focus({preventScroll:true});
 		} else if (event.key === 'Enter' && event.target === input) {
 			results.querySelector('a')?.click();
 		} else if (tree.hidden && ['ArrowUp', 'ArrowDown'].includes(event.key)) {

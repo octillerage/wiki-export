@@ -1,5 +1,5 @@
 export const searchStyle = `
-header .vs-link { margin-inline-start:auto; color:inherit; font:600 14px/1.4 system-ui; border:1px solid currentColor; padding:.3rem .75rem; border-radius:6px; text-decoration:none }
+header .vs-link { margin:0;cursor:pointer;background:transparent; color:inherit; font:600 14px/1.4 system-ui; border:1px solid currentColor; padding:.3rem .75rem; border-radius:6px; text-decoration:none }
 header .vs-link:hover { text-decoration:underline }
 body:has(#vault-search) .layout { display:block;max-width:1280px;margin:0 auto }
 .layout > main:has(#vault-search) { padding:clamp(14px,3vw,42px);max-width:none;width:100% }
@@ -14,11 +14,11 @@ body:has(#vault-search) .layout { display:block;max-width:1280px;margin:0 auto }
 #vault-search :is(button,select):hover { border-color:var(--ink);text-decoration:underline }
 #vault-search :focus-visible { outline:2px solid var(--ink); outline-offset:2px }
 .vs-options { align-items:center; flex-wrap:wrap; padding-block:14px; border-top:1px solid var(--line); border-bottom:1px solid var(--line) }
-.vs-options strong { margin-right:auto; font-size:15px; padding-inline:8px }
+.vs-options strong { margin-right:0; font-size:15px; padding-inline:8px }
 #vault-search .vs-active button { padding:.3em .65em; margin:12px 6px 0 0; color:var(--ink); background:var(--tint); overflow-wrap:anywhere }
 .vs-grid { display:grid;grid-template-columns:260px minmax(0,1fr);gap:clamp(20px,3vw,48px);align-items:start;margin-top:22px }
 .vs-grid.vs-wide { grid-template-columns:minmax(0,1fr) }
-#vs-filters { border:1px solid var(--line);border-radius:10px;padding:14px;position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto }
+#vs-filters { border:1px solid var(--line);border-radius:10px;padding:14px;position:sticky;top:calc(var(--wiki-bar,5rem) + 14px);max-height:calc(100dvh - var(--wiki-bar,5rem) - 28px);overflow:auto }
 #vault-search #vs-filters h2 { margin:18px 0 6px;padding:14px 6px 4px;font:650 15px/1.3 system-ui;color:inherit;border-top:1px solid var(--line) }
 #vault-search #vs-filters h2:first-child { margin-top:0;padding-top:2px;border:0 }
 #vault-search #vs-filters button { width:100%;display:flex;justify-content:space-between;align-items:baseline;gap:6px;overflow-wrap:anywhere;border-color:transparent;padding:.38em .5em; }

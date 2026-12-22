@@ -9,8 +9,9 @@ body { margin: 0 }
 a { color: #075fa7; text-underline-offset: .18em }
 a:hover { color: #984409 }
 :focus-visible { outline: 3px solid #e78e18; outline-offset: 2px }
-header { display: flex; align-items: baseline; gap: 1.2rem; padding: 1.3rem 4% .85rem; background: #123353; border-bottom: 4px solid #23a1ad; color: #d1e5f6 }
-header > a:first-child { color: inherit; font-size: 1.4rem; text-decoration: none; font-weight: 600; overflow-wrap: anywhere }
+main [id] { scroll-margin-top:calc(var(--wiki-bar, 5rem) + .75rem) }
+header { position:sticky; top:0; z-index:20; display:flex; align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:.55rem; padding:.7rem clamp(12px,2vw,28px); background: #123353; border-bottom: 4px solid #23a1ad; color: #d1e5f6 }
+header > a:first-child { min-width:0; max-width:min(24vw,20rem); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color: inherit; font-size: 1.4rem; text-decoration: none; font-weight: 600; overflow-wrap: anywhere }
 .layout { display: flex; max-width: 90rem; margin: auto }
 .layout > nav { flex: 0 0 min(28%, 20rem); padding: 2rem 1.4rem; border-right: 1px solid #d9e1e8; background: #f6f9fc; min-height: calc(100vh - 4rem) }
 nav { overflow-wrap: anywhere }
@@ -30,6 +31,20 @@ img { max-width: 100%; height: auto }
 table { border-collapse: collapse; display: block; overflow: auto }
 th, td { text-align: left; border: 1px solid #d9e1e8; padding: .4rem .85rem }
 th { background: #eaf2fa }
+.note-table { max-width:100%; min-width:0; overflow-x:auto }
+.note-table > table { display:table; max-width:none; width:auto; overflow:visible; table-layout:auto }
+.note-table th, .note-table th * { white-space:nowrap; overflow-wrap:normal; word-break:normal }
+.note-table td { overflow-wrap:anywhere }
+.note-table td img { max-width:min(100%, 60vw); height:auto }
+.note-table:focus-visible { outline-offset:-2px }
+@media print {
+ .note-table { overflow:visible }
+ .note-table > table { width:100%; table-layout:fixed }
+ .note-table th, .note-table th *, .note-table td, .note-table td * { white-space:normal; overflow-wrap:anywhere }
+ .note-table tr { break-inside:avoid }
+}
+.share-path {white-space:pre-wrap;overflow-wrap:anywhere}
+.copy-path {padding:.3em .65em;color:inherit;background:transparent;border:1px solid currentColor;border-radius:6px;cursor:pointer}
 .missing { color: #875016; border-bottom: 1px dotted }
 section { margin-top: 3rem; border-top: 1px solid #d9e1e8 }
 @media (max-width: 42rem) {
@@ -37,11 +52,24 @@ section { margin-top: 3rem; border-top: 1px solid #d9e1e8 }
  .layout > nav { min-height: 0; max-height: 12rem; overflow: auto; padding: .8rem 5% }
  header { flex-wrap: wrap; gap: .5rem }
 }
+body > header input[type=search] { flex:0 1 18rem; min-width:8rem; border:1px solid currentColor; border-radius:6px; padding:.48rem .7rem; margin:0; font:inherit; line-height:1.25 }
+@media(max-width:48rem){
+ body > header {gap:.4rem;padding:.55rem .75rem}
+ body > header input[type=search] {order:1;flex:1 0 100%;width:100%;min-width:0}
+ body > header > a:first-child {font-size:1rem;flex:0 1 auto;max-width:max(3rem,calc(100% - 15rem))}
+}
+@media print { body > header {position:static} body > header :is(input,button,.vs-link){display:none} }
 nav input { width: 100%; border: 1px solid currentColor; border-radius: .4rem; padding: .6rem; margin-bottom: .8rem }
 nav small { display: block }
 nav button { margin: .35rem .3rem .35rem 0; border: 1px solid currentColor; border-radius: .4rem; cursor: pointer }
 nav details details, nav details a { margin-inline-start: .75rem }
-.layout > nav { max-height: 100vh; overflow: auto; position: sticky; top: 0 }
+@media(min-width:42.01rem){
+ body .layout > nav { align-self:flex-start; min-height:0; height:calc(100dvh - var(--wiki-bar,5rem) - var(--nav-gap,0px) * 2); max-height:none; overflow:auto; position:sticky; top:calc(var(--wiki-bar,5rem) + var(--nav-gap,0px)) }
+}
+@media(max-width:42rem){
+ body .layout > nav:has(> div:last-child[hidden]) {height:var(--tree-height,32dvh)}
+ body .layout > nav.quick-results {position:sticky;top:var(--wiki-bar,5rem);z-index:10;overflow:auto}
+}
 @media(max-width:42rem) { .layout > nav { position: static; min-height: 0; max-height: 35vh } }
 main .task-list-item { list-style: none }
 main .task-list-item input { margin-inline-start: -1.3em; accent-color: var(--wiki-accent); opacity: 1 }
@@ -57,7 +85,7 @@ main .katex:has(math[display=block]) { display: block; overflow-x: auto; padding
 .mermaid rect, .mermaid polygon, .mermaid circle { stroke: var(--wiki-accent); fill: var(--wiki-hover) }
 .mermaid path { stroke-width: 1.5 }
 .token.keyword, .token.number, .token.string { color: var(--wiki-accent) }
-.media-links { display: flex; flex-wrap: wrap; gap: .5rem 1rem; justify-content: space-between }
+.media-links { display: flex; flex-wrap: wrap; gap: .5rem 1rem; justify-content: flex-start }
 .image-download { display: block; font-size: .9em }
 .pdf-pages { display: block; position: relative; max-height: 68vh; overflow: auto; background: var(--wiki-hover); margin-block: .5rem; padding: .6rem }
 main .pdf-pages img { display: block; width: 100%; height: auto; margin: 0 auto .75rem; box-shadow: 0 1px 4px #0004 }
@@ -82,7 +110,7 @@ main .linked-notes td:nth-child(n+2) { white-space: nowrap }
 @media(max-width:42rem){body > .layout:has(.wa-overview) > nav {align-self:stretch;width:100%}}
 .wa-overview {margin-top:0;padding:clamp(16px,3vw,28px);border:1px solid var(--rule);border-radius:12px;background:transparent;position:relative;overflow:hidden}
 .wa-top,.wa-actions {display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.9em}
-.wa-top {justify-content:space-between;margin-bottom:.6rem}.wa-top a {white-space:nowrap}
+.wa-top {justify-content:flex-start;gap:1rem;margin-bottom:.6rem}.wa-top a {white-space:nowrap}
 .wa-top a {font-weight:600;text-underline-offset:4px}
 main .wa-overview h2 {font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.17;letter-spacing:-.035em;margin:0;padding:0;border:0;color:inherit}
 .wa-date,.wa-meta {font-size:.87em;opacity:.85}

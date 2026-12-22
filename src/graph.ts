@@ -61,6 +61,7 @@ export function mountGraph(names: string[], urls: string[], edges: Edge[], root:
 	panel.append(svg);
 	const bar = add(toolbar,'div');
 	bar.className = 'camera';
+	button(bar,'Close',close);
 	const status = add(bar,'span');
 	status.setAttribute('role','status');
 	const list = add(panel,'ul');
@@ -94,7 +95,6 @@ export function mountGraph(names: string[], urls: string[], edges: Edge[], root:
 	button(bar,'−',()=>scale(.8)).setAttribute('aria-label','Zoom out');
 	button(bar,'+',()=>scale(1.25)).setAttribute('aria-label','Zoom in');
 	button(bar,'Fit',fit);
-	button(bar,'Close',close);
 	const hint=add(bar,'small','Click a dot to select it. Click again to open the note.');
 	hint.className='graph-hint';
 	bar.append(status);
@@ -102,13 +102,13 @@ export function mountGraph(names: string[], urls: string[], edges: Edge[], root:
 	function close() {
 		panel.hidden = true;
 		trigger.setAttribute('aria-expanded','false');
-		trigger.focus();
+		trigger.focus({preventScroll:true});
 	}
 	function show() {
 		panel.hidden = false;
 		trigger.setAttribute('aria-expanded','true');
 		draw();
-		query.focus();
+		query.focus({preventScroll:true});
 	}
 	document.addEventListener('keydown',e=>{
 		if (panel.hidden || e.key!=='Escape' || e.defaultPrevented) return;

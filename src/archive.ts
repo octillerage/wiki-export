@@ -117,8 +117,16 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 		const drawings = new Map<string, string>();
 		const pages: NonNullable<RichContent['pages']> = new Map();
 		const embedded = new Set(snapshot.notes.flatMap(n => n.references.filter(ref => ref.embedded).map(ref => ref.target)));
+		if (rich && !rich.pdf && snapshot.attachments.some(path=>embedded.has(path) && /\.pdf$/i.test(path))) {
+			rich.drawingWarnings?.push('PDF renderer unavailable. Open the original PDFs to view them.');
+		}
 		const render = { ...rich, pages, diagrams: rich?.diagrams ?? new Map<string, string>(), drawings };
 		const assets=new Map(snapshot.attachments.map(path=>[path.toLowerCase(),path]));
+		const uniqueNames=new Map<string,string|null>();
+		for (const [key,name] of assets) {
+			const base=key.slice(key.lastIndexOf('/')+1);
+			uniqueNames.set(base,uniqueNames.has(base)?null:name);
+		}
 		async function preview(path:string,source:string,refs:Snapshot['notes'][number]['references']=[]) {
 			signal.throwIfAborted();
 			meter?.start('Rendering '+path);
@@ -128,7 +136,14 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 				catch { /* Use an existing local preview or the standalone renderer. */ }
 				signal.throwIfAborted();
 			}
+			if (svg && /\.pdf(?:#|\||\]\])/i.test(source) && !/<image\b/i.test(svg)) svg='';
 			if (!svg) {
+				const layers=Array.from(source.matchAll(/^([\w-]+):\s*!?\[\[([^|\]#]+)(?:[|#][^\]]*)?\]\]/gm),match=>{
+					const key=match[2]!.trim().toLowerCase();
+					const explicit=refs.find(r=>r.link.split('#')[0]!.trim().toLowerCase()===key)?.target;
+					const target=explicit ? assets.get(explicit.toLowerCase()) : key.includes('/') ? assets.get(key) : uniqueNames.get(key);
+					return {match,key,target};
+				});
 				const stem=path.replace(/\.md$/i,'');
 				const bases=[stem,stem.replace(/\.excalidraw$/i,'')];
 				for (const base of bases) {
@@ -138,22 +153,60 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 						const saved=await stat(await sourceFile(vault,file));
 						const original=await stat(await sourceFile(vault,path));
 						if (!saved.size||saved.mtimeMs<original.mtimeMs) continue;
+						const backgrounds=new Set([...refs.map(ref=>ref.target),...layers.map(layer=>layer.target)].filter((name):name is string=>
+							!!name && /\.pdf$/i.test(name) && assets.has(name.toLowerCase())));
+						let stale=false;
+						for(const name of backgrounds){
+							signal.throwIfAborted();
+							if ((await stat(await sourceFile(vault,name))).mtimeMs>saved.mtimeMs) {
+								stale=true;
+								break;
+							}
+						}
+						if(stale) continue;
 						drawings.set(path,outputPath(file));
 						rich?.drawingWarnings?.push(path+' · Using saved preview '+file);
 						return;
 					}
 				}
-				const images:Record<string,{dataURL:string}>={};
+				const images:Record<string,{dataURL:string}>=Object.create(null) as Record<string,{dataURL:string}>;
 				let budget=24*1024*1024;
-				for (const match of source.matchAll(/^([\w-]+):\s*!?\[\[([^|\]#]+)(?:[|#][^\]]*)?\]\]/gm)) {
+				for (const {match,key,target} of layers) {
 					signal.throwIfAborted();
-					const target=refs.find(r=>r.link.split('#')[0]===match[2])?.target;
-					if (!target||!assets.has(target.toLowerCase())) continue;
+					if (!target||!assets.has(target.toLowerCase())) {
+						if (/\.pdf$/i.test(key)) rich?.drawingWarnings?.push(path+' - Unresolved PDF layer '+match[2]);
+						continue;
+					}
+					if (/\.pdf$/i.test(target)) {
+						const number=Number(/[#&]page=([^&|\]]+)/i.exec(match[0])?.[1] ?? 1);
+						const id=match[1]!;
+						let issue=!rich?.pdf ? 'Renderer unavailable' : budget<=0 ? 'Drawing size limit' : 'Page unavailable';
+						if (rich?.pdf && budget>0 && Number.isSafeInteger(number) && number>0) {
+							const pdfFile=await sourceFile(vault,target);
+							try {
+								for await (const page of rich.pdf(pdfFile,signal,number)) {
+									signal.throwIfAborted();
+									if (page.blank) issue='Blank preview';
+									else if(page.bytes.length>budget) issue='Drawing size limit';
+									else {
+										budget-=page.bytes.length;
+										images[id]={dataURL:'data:image/jpeg;base64,'+Buffer.from(page.bytes).toString('base64')};
+									}
+									break;
+								}
+							} catch { signal.throwIfAborted(); }
+						}
+						if (!Object.prototype.hasOwnProperty.call(images,id)) rich?.drawingWarnings?.push(path+' - '+issue+' for PDF layer '+target+' page '+number);
+						continue;
+					}
 					const ext=/\.(jpe?g|png|gif|webp)$/i.exec(target)?.[1]?.toLowerCase();
 					if (!ext) continue;
 					const file=await sourceFile(vault,target);
 					const length=(await stat(file)).size;
-					if (length>budget) continue;
+					if (length>budget) {
+						rich?.drawingWarnings?.push(path+' - Drawing size limit for '+target);
+						continue;
+					}
 					budget-=length;
 					images[match[1]!]={dataURL:'data:image/'+(ext==='jpg'?'jpeg':ext)+';base64,'+(await readFile(file)).toString('base64')};
 				}
@@ -176,17 +229,35 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 				const iterator = rich.pdf(file, signal)[Symbol.asyncIterator]();
 				const list: {path: string; width: number; height: number}[] = [];
 				pages.set(path, list);
+				const blanks:number[]=[];
+				let interrupted=false;
 				try {
 					while (true) {
 						signal.throwIfAborted();
-						const page = await iterator.next().catch(() => undefined);
+						const page = await iterator.next().catch(() => {
+							signal.throwIfAborted();
+							interrupted=true;
+							rich.drawingWarnings?.push(path+' - PDF preview interrupted. Open the original PDF.');
+							return undefined;
+						});
 						if (!page || page.done) break;
+						if (page.value.blank) blanks.push(list.length+1);
 						const entry = 'pdf/' + pages.size + '/' + (list.length + 1) + '.jpg';
 						await add(entry, page.value.bytes,true,path,true);
 						list.push({path: entry, width: page.value.width, height: page.value.height});
 					}
 				} finally {
 					await iterator.return?.();
+				}
+				if (!list.length && !interrupted) rich.drawingWarnings?.push(path+' - No PDF preview generated. Open the original PDF.');
+				if (blanks.length) {
+					const ranges:string[]=[];
+					for(let i=0;i<blanks.length;i++){
+						const start=blanks[i]!;
+						while(i+1<blanks.length && blanks[i+1]===blanks[i]!+1) i++;
+						ranges.push(start===blanks[i] ? String(start) : start+'-'+blanks[i]);
+					}
+					rich.drawingWarnings?.push(path+' - Blank PDF previews on pages '+ranges.join(', ')+'. Check the original PDF.');
 				}
 			}
 			if (/\.excalidraw$/i.test(path)) await preview(path, await readFile(await sourceFile(vault, path), 'utf8'));
@@ -283,8 +354,15 @@ export async function exportZip(vault: string, destination: string, snapshot: Sn
 			throw new Error('Destination changed during export.');
 		}
 		signal.throwIfAborted();
-		if (previous) await rename(staged, target);
-		else await link(staged, target);
+		try {
+			if (previous) await rename(staged, target);
+			else await link(staged, target);
+		} catch (error) {
+			if (error instanceof Error && 'code' in error && ['EPERM','EBUSY','EACCES'].includes(String(error.code))) {
+				throw new Error('Windows could not save the ZIP. Close any app using it, check folder permissions or choose a new filename.');
+			}
+			throw error;
+		}
 		return target;
 	} finally {
 		await unlink(staged).catch(() => undefined);

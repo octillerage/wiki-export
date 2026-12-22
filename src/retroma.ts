@@ -14,8 +14,8 @@ export function retromaCss(color: Color) {
  --edge:${color('--rtm-workspace-secondary-border-color','#446ba9')};
  --glow:inset 0 0 4px #79baff80;
 }
-body { background:var(--shell); padding:0 12px 12px }
-header { padding:14px 12px 6px; border:0; background:transparent; align-items:center }
+body { --nav-gap:12px; background:var(--shell); padding:0 12px 12px }
+body > header { padding:10px 12px; border:0; background:var(--shell); align-items:center }
 header > a:first-child { font-size:14px; font-weight:600 }
 header > a:first-child::before { content:'◇'; margin-right:8px }
 .layout { max-width:none; gap:clamp(12px,3vw,60px); align-items:flex-start }
@@ -28,12 +28,12 @@ header > a:first-child::before { content:'◇'; margin-right:8px }
 .layout > main { flex:1; max-width:none; padding:18px 16px 64px; min-width:0 }
 .layout > main > * { width:100%; max-inline-size:700px; margin-inline:auto }
 .layout > main > h1:first-child { border:0; padding:0; margin-bottom:14px }
-.layout > nav :is(input,button), .rt-tools :is(button,input),.layout .rt-tools a {
+header input, .layout > nav :is(input,button), .rt-tools :is(button,input),.layout .rt-tools a {
  line-height:1.4; font-family:inherit; font-size:14px; color:inherit; background:#040822;
  border:1px solid #746b96; border-radius:6px; box-shadow:inset 2px 2px #ffffff20,inset -2px -2px #5027ac;
  padding:4px 8px; text-decoration:none; cursor:pointer
 }
-.layout > nav input { margin:0 0 12px;cursor:text }
+header input[type=search] { cursor:text }
 .layout > nav :is(summary,a) { font-size:14px; line-height:20px; font-weight:400; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
 ${folders}
 .layout > nav summary {
@@ -66,7 +66,7 @@ ${folders}
 .layout main p > a[download]:hover { text-decoration:underline }
 .layout main p:has(> .pdf-pages) { border:2px solid #595c7a; border-radius:12px; box-shadow:0 0 5px #a3acdc99; padding:8px; margin-block:3em 1em; background:#020722 }
 .layout .media-links { gap:6px;align-items:center; justify-content:flex-start; padding:4px 0 }
-.layout .rt-tools { display:flex;align-items:center;gap:4px; flex-wrap:wrap; font-size:14px; margin-right:auto }
+.layout .rt-tools { display:flex;align-items:center;gap:4px; flex-wrap:wrap; font-size:14px; margin-right:0 }
 .layout .rt-tools input { width:4em; text-align:right; padding:3px }
 .layout .rt-tools button { min-width:28px; padding:3px 6px }
 .layout .media-links a { font-size:13px; font-weight:500; overflow-wrap:anywhere }
@@ -82,9 +82,9 @@ body,.layout * { scrollbar-color:#504887 #030722; scrollbar-width:thin }
  .layout > nav { position:static; max-height:32dvh; margin-bottom:24px }
  .layout > main { padding:16px 12px 36px }
  .layout main p:has(> .pdf-pages) { margin-top:1.5em }
- .layout .rt-tools { width:100%; justify-content:center }
+ .layout .rt-tools { width:100%; justify-content:flex-start }
  .layout .rt-tools button { min-height:34px }
- .layout .media-links { justify-content:space-around }
+ .layout .media-links { justify-content:flex-start }
 }
 `;
 }

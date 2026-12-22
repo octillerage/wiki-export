@@ -184,3 +184,243 @@ test('saved preview, embedded raster fallback and unreadable drawings are report
 	assert.equal(rich.drawingWarnings.length,3);
 	assert.match(rich.drawingWarnings.join(' '),/No preview available/);
 });
+
+test('note tables get a focusable overflow container',()=>{
+	assert.match(article('|Header #1|\n|---|\n|ok|'),/<div class="note-table" tabindex="0"[^>]*><table>[\s\S]*Header #1[\s\S]*<\/table><\/div>/);
+});
+
+test('PDF ink accepts saturated colors and ignores transparent pixels',async()=>{
+	const {hasInk}=await import('../src/pdf.ts');
+	const ink=(data)=>hasInk({getImageData:()=>({data})},1,1);
+	assert.equal(ink([255,0,0,255]),true);
+	assert.equal(ink([0,0,0,0]),false);
+	assert.equal(ink([255,255,255,255]),false);
+});
+
+test('drawing uses requested PDF page below annotation',async t=>{
+	const {root,vault}=await fixture(t);
+	const graph=snapshot(['Plan.excalidraw'],['scan.pdf']);
+	graph.notes[0].markdown='## Embedded Files\nlayer: [[scan.pdf#page=2|Scan]]\n## Drawing\n~~~json\n'+JSON.stringify({elements:[{type:'image',fileId:'layer',width:18,height:16,x:0,y:0},{type:'rectangle',width:8,height:6,x:2,y:1}]})+'\n~~~';
+	await writeFile(join(vault,'scan.pdf'),'mock');
+	const requested=[];
+	const rich={diagrams:new Map(),drawingWarnings:[],pdf:async function*(_,signal,page){
+		requested.push(page);
+		yield {width:18,height:16,bytes:Uint8Array.of(1,2,3)};
+	}};
+	const target=join(root,'Saved.zip');
+	await exportZip(vault,target,graph,'Saved','',undefined,rich);
+	const zip=unzipSync(await readFile(target));
+	assert.deepEqual(requested,[2]);
+	assert.match(Buffer.from(zip['drawings/Plan.excalidraw.md.svg']).toString(),/data:image\/jpeg;base64,AQID[\s\S]*<rect/);
+});
+
+test('disk scan skips config, hidden folders and non-media',async t=>{
+	const {vault}=await fixture(t);
+	const {mkdir}=await import('node:fs/promises');
+	const {diskMedia}=await import('../src/media.ts');
+	for(const folder of ['.hidden','prefs','Drop']){
+		await mkdir(join(vault,folder));
+		await writeFile(join(vault,folder,'test.PDF'),'mock');
+	}
+	await writeFile(join(vault,'Drop','never.exe'),'mock');
+	const files=await diskMedia(vault,'prefs',new AbortController().signal);
+	assert.deepEqual(files.filter(path=>/test.PDF|never.exe/.test(path)),['Drop/test.PDF']);
+});
+
+test('blank PDF retries are bounded and preserve page count',async t=>{
+	const {vault}=await fixture(t);
+	const {rasterize}=await import('../src/pdf.ts');
+	const file=join(vault,'blank.pdf');
+	await writeFile(file,'mock');
+	let opens=0,closed=0;
+	const requests=[];
+	const lib={getDocument({maxImageSize}){
+		opens++;
+		return {destroy:async()=>{closed++;},promise:Promise.resolve({numPages:50,getPage:async number=>{requests.push([maxImageSize,number]);return ({
+			getViewport:()=>({width:1,height:1}),cleanup(){},render:()=>({promise:Promise.resolve()})
+		});}})};
+	}};
+	const previous=globalThis.createEl;
+	t.after(()=>{if(previous)globalThis.createEl=previous;else delete globalThis.createEl;});
+	globalThis.createEl=()=>({getContext:()=>({fillRect(){},getImageData:()=>({data:[255,255,255,255]})}),toBlob:done=>done(new Blob(['mock']))});
+	const pages=[];
+	for await(const page of rasterize(lib,file,new AbortController().signal)) pages.push(page.blank);
+	assert.deepEqual(pages,Array(50).fill(true));
+	assert.equal(requests.length,53);
+	assert.deepEqual(requests.filter(([limit])=>limit===32000000).map(([,page])=>page),[1,2,3]);
+	assert.deepEqual(requests.filter(([limit])=>limit===64000000).map(([,page])=>page),Array.from({length:50},(_,i)=>i+1));
+	assert.equal(opens,2);
+	assert.equal(closed,opens);
+});
+
+test('real note renderer numbers tables locally and preserves cell markup',()=>{
+	const table='|Header #1|Value|\n|---|---:|\n|A\\|B|[[Home]] and \x60code\x60|';
+	const html=article(table+'\n\n'+table);
+	assert.deepEqual([...html.matchAll(/aria-label="Table (\d+)"/g)].map(m=>m[1]),['1','2']);
+	assert.match(html,/<td>A\|B<\/td>/);
+	assert.match(html,/<td style="text-align:right"><a href="Home.html">Home<\/a> and <code>code<\/code>/);
+	assert.match(article(table),/aria-label="Table 1"/);
+});
+
+test('PDF ink scan checks the final partial stripe without reading past the page',async()=>{
+	const {hasInk}=await import('../src/pdf.ts');
+	const calls=[];
+	const context={getImageData(x,y,w,h){
+		calls.push([x,y,w,h]);
+		return {data:y===64 ? [0,0,255,255] : new Uint8ClampedArray(w*h*4)};
+	}};
+	assert.equal(hasInk(context,1,65),true);
+	assert.deepEqual(calls,[[0,0,1,64],[0,64,1,1]]);
+});
+
+test('two background pages use resolved IDs in scene order over stale scene data',async t=>{
+	const {root,vault}=await fixture(t);
+	const graph=snapshot(['Layer.excalidraw'],['scan.pdf']);
+	const image=fileId=>({type:'image',fileId,x:0,y:0,width:10,height:10});
+	const scene={elements:[image('b'),image('a')],files:{a:{dataURL:'data:image/jpeg;base64,AAAA'}}};
+	graph.notes[0].markdown='## Embedded Files\na: [[scan.pdf#page=1]]\nb: [[scan.pdf#page=2]]\n## Drawing\n~~~json\n'+JSON.stringify(scene)+'\n~~~';
+	await writeFile(join(vault,'scan.pdf'),'mock');
+	const target=join(root,'layers.zip');
+	const rich={diagrams:new Map(),drawingWarnings:[],pdf:async function*(_,signal,n){
+		yield {width:10,height:10,bytes:Uint8Array.of(n,n,n)};
+	}};
+	await exportZip(vault,target,graph,'Test','',undefined,rich);
+	const svg=Buffer.from(unzipSync(await readFile(target))['drawings/Layer.excalidraw.md.svg']).toString();
+	assert.deepEqual([...svg.matchAll(/data:image\/jpeg;base64,(\w+)/g)].map(m=>m[1]),['AgIC','AQEB']);
+});
+
+test('standalone drawings accept inline raster backgrounds but not raw PDF data URLs',()=>{
+	const scene=dataURL=>JSON.stringify({
+		elements:[{type:'image',fileId:'card',x:0,y:0,width:40,height:60}],
+		files:{card:{dataURL}}
+	});
+	assert.match(drawingSvg(scene('data:image/jpeg;base64,AQID')),/<image href="data:image\/jpeg;base64,AQID"/);
+	assert.equal(drawingSvg(scene('data:application/pdf;base64,JVBERg==')),'');
+});
+
+test('50 scanned cards recover beyond page three and cancel cleanly at 25',async t=>{
+	const {vault}=await fixture(t);
+	const {rasterize,hasInk}=await import('../src/pdf.ts');
+	const file=join(vault,'cards.pdf');
+	await writeFile(file,'mock');
+	const requests=[],closed=[],viewports=[];
+	let pixel=255;
+	const lib={getDocument({maxImageSize:limit}){
+		return {destroy:async()=>closed.push(limit),promise:Promise.resolve({numPages:50,getPage:async n=>{
+			requests.push([limit,n]);
+			return {
+				getViewport:({scale})=>({width:288*scale,height:432*scale}),
+				render(){pixel=limit===64000000 ? 0 : 255;return {promise:Promise.resolve()};},
+				cleanup(){}
+			};
+		}})};
+	}};
+	const previous=globalThis.createEl;
+	t.after(()=>{if(previous) globalThis.createEl=previous;else delete globalThis.createEl;});
+	globalThis.createEl=()=>({
+		getContext:()=>({fillRect(){},getImageData:()=>({data:[pixel,pixel,pixel,255]})}),
+		toBlob(done){viewports.push([this.width,this.height]);done(new Blob(['jpeg']));}
+	});
+	for(const gray of [249,250,254]){
+		assert.equal(hasInk({getImageData:()=>({data:[gray,gray,gray,255]})},1,1),gray===249);
+	}
+	const pages=[];
+	for await(const image of rasterize(lib,file,new AbortController().signal)) pages.push(image.blank);
+	assert.deepEqual(pages,Array(50).fill(false));
+	assert.equal(requests.length,100);
+	assert.deepEqual(closed,[64000000,32000000]);
+	assert.deepEqual(viewports[0],[1267,1900]);
+	requests.length=closed.length=0;
+	const control=new AbortController();
+	const iterator=rasterize(lib,file,control.signal);
+	for(let n=1;n<=25;n++) assert.equal((await iterator.next()).done,false);
+	control.abort();
+	await assert.rejects(iterator.next(),{name:'AbortError'});
+	assert.equal(requests.at(-1)[1],25);
+	assert.deepEqual(closed,[64000000,32000000]);
+});
+
+test('blank page ranges and missing renderer warning preserve the original PDF',async t=>{
+	const {root,vault}=await fixture(t);
+	const graph=snapshot(['Home'],['scan.pdf']);
+	await writeFile(join(vault,'scan.pdf'),'original');
+	graph.notes[0].markdown='![[scan.pdf]]';
+	graph.notes[0].references=[{link:'scan.pdf',target:'scan.pdf',embedded:true}];
+	for(const available of [true,false]){
+		const target=join(root,String(available)+'.zip');
+		const rich={diagrams:new Map(),drawingWarnings:[]};
+		if(available) rich.pdf=async function*(){
+			for(let i=1;i<=10;i++)yield {width:1,height:1,bytes:Uint8Array.of(i),blank:[1,2,3,7,9,10].includes(i)};
+		};
+		await exportZip(vault,target,graph,'Test','',undefined,rich);
+		assert.equal(rich.drawingWarnings.length,1);
+		assert.match(rich.drawingWarnings[0],available?/1-3, 7, 9-10/:/renderer unavailable/);
+		assert.equal(Buffer.from(unzipSync(await readFile(target))['assets/scan.pdf']).toString(),'original');
+	}
+});
+
+test('newer PDF invalidates saved drawing, blank layer keeps the annotation',async t=>{
+	const {root,vault}=await fixture(t);
+	const {utimes}=await import('node:fs/promises');
+	const graph=snapshot(['Board.excalidraw'],['Board.png','cards.pdf']);
+	const note=graph.notes[0];
+	note.references=[{link:'cards.pdf#page=4',target:'cards.pdf',embedded:true}];
+	note.markdown='## Embedded Files\nbg: [[cards.pdf#page=4]]\n## Drawing\n~~~json\n'+JSON.stringify({elements:[
+		{type:'image',fileId:'bg',x:0,y:0,width:10,height:10},
+		{type:'rectangle',x:1,y:2,width:7,height:8}
+	]})+'\n~~~';
+	for(const [i,file] of [note.path,'Board.png','cards.pdf'].entries()){
+		const name=join(vault,file);
+		await writeFile(name,'mock');
+		await utimes(name,1600000000,1600000000+i*100);
+	}
+	const rich={diagrams:new Map(),drawingWarnings:[],pdf:async function*(){
+		yield {width:10,height:10,bytes:Uint8Array.of(1),blank:true};
+	}};
+	const target=join(root,'drawing.zip');
+	await exportZip(vault,target,graph,'Test','',undefined,rich);
+	const zip=unzipSync(await readFile(target));
+	assert.match(Buffer.from(zip['drawings/Board.excalidraw.md.svg']).toString(),/<rect width="7" height="8"/);
+	assert.match(rich.drawingWarnings.join(' '),/Blank preview for PDF layer cards.pdf page 4/);
+});
+
+test('drawing crops use local coordinates and preserve mirrored image bounds',()=>{
+	const item={type:'image',fileId:'a',x:40,y:50,width:100,height:80,scale:[-1,1]};
+	const svg=crop=>drawingSvg(JSON.stringify({elements:[{...item,crop}]}),{a:{dataURL:'data:image/png;base64,AQID'}});
+	const crop={x:10,y:20,width:100,height:80,naturalWidth:400,naturalHeight:300};
+	assert.match(svg(crop),/translate\(100 0\) scale\(-1 1\)/);
+	assert.match(svg(crop),/viewBox="10 20 100 80"/);
+	assert.doesNotMatch(svg({...crop,x:350}),/<svg overflow/);
+});
+
+test('standalone Windows shares preserve both leading slashes without linking to the network',()=>{
+	const path="\\\\netapp\\team\\Data & Charts";
+	const html=article(path);
+	assert.ok(html.includes("\\\\netapp\\team\\Data &amp; Charts"));
+	assert.match(html,/class="copy-path"/);
+	assert.doesNotMatch(html,/href=|src=/);
+	assert.doesNotMatch(article('~~~text\n'+path+'\n~~~'),/class="copy-path"/);
+	assert.doesNotMatch(article("\\\\server\\share\\..\\path"),/class="copy-path"/);
+});
+
+test('drawing background lookup refuses ambiguous basename without metadata',async t=>{
+	const {root,vault}=await fixture(t);
+	const {mkdir}=await import('node:fs/promises');
+	for(const folder of ['East','West']){
+		await mkdir(join(vault,folder));
+		await writeFile(join(vault,folder,'map.pdf'),'mock');
+	}
+	const graph=snapshot(['View.excalidraw'],['East/map.pdf','West/map.pdf']);
+	graph.notes[0].markdown='## Embedded Files\nbg: [[map.pdf#page=2]]\n## Drawing\n~~~json\n'+JSON.stringify({elements:[{type:'image',fileId:'bg',width:10,height:10,x:0,y:0}]})+'\n~~~';
+	const requested=[];
+	const rich={diagrams:new Map(),drawingWarnings:[],pdf:async function*(path,signal,page){
+		requested.push([path,page]);
+		yield {width:10,height:10,bytes:Uint8Array.of(1)};
+	}};
+	await exportZip(vault,join(root,'ambiguous.zip'),graph,'Test','',undefined,rich);
+	assert.deepEqual(requested,[]);
+	assert.match(rich.drawingWarnings.join(' '),/Unresolved PDF layer/);
+	graph.notes[0].references=[{link:'map.pdf#page=2',target:'West/map.pdf',embedded:false}];
+	await exportZip(vault,join(root,'resolved.zip'),graph,'Test','',undefined,rich);
+	assert.deepEqual(requested,[[join(vault,'West','map.pdf'),2]]);
+});

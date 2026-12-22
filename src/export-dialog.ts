@@ -71,7 +71,7 @@ export class ExportDialog extends Modal {
 		this.actions.before(info);
 		if (result.drawingWarnings?.length) {
 			const report=info.createEl('details');
-			report.createEl('summary',{text:'Review drawing previews ('+result.drawingWarnings.length+')'});
+			report.createEl('summary',{text:'Review file previews ('+result.drawingWarnings.length+')'});
 			const list=report.createEl('ul');
 			for (const text of result.drawingWarnings) list.createEl('li',{text});
 		}

@@ -19,13 +19,13 @@ for (const engine of [chromium, firefox]) {
 		page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0,180)); });
 		const start = performance.now();
 		await page.goto(url('Open Wiki.html'));
-		const input = page.locator('nav input');
+		const input = page.locator('header input');
 		await input.waitFor();
 		const cold = performance.now() - start;
 		reportLine(engine.name(), browser.version(), 'cold ms', Math.round(cold));
 		if (mode === 'bench') {
 			const data = await page.evaluate(async () => {
-				const input = document.querySelector('nav input');
+				const input = document.querySelector('header input');
 				const group = document.querySelector('details');
 				const frame = () => new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
 				const search = word => {input.value = word;input.dispatchEvent(new Event('input'));};

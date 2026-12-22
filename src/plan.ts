@@ -14,7 +14,7 @@ export function buildBacklinks(notes: readonly Pick<Note, 'path' | 'references'>
 	return incoming;
 }
 
-export async function snapshotVault(app: Pick<App, 'vault' | 'metadataCache'>, checkSource?: (path: string) => Promise<void>) {
+export async function snapshotVault(app: Pick<App, 'vault' | 'metadataCache'>, checkSource?: (path: string) => Promise<void>, extraMedia: string[] = []) {
 	const files = [...app.vault.getFiles()].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 	const paths = discoverFiles({ getFiles: () => files });
 	const byPath = new Map(files.map(file => [file.path, file]));
@@ -37,6 +37,11 @@ export async function snapshotVault(app: Pick<App, 'vault' | 'metadataCache'>, c
 		warnings.push(...result.warnings);
 	}
 
+	const known=new Set([...assets].map(path=>path.toLowerCase()));
+	for (const path of extraMedia) {
+		if (!known.has(path.toLowerCase())) assets.add(path);
+		known.add(path.toLowerCase());
+	}
 	const attachments = [...assets].sort();
 	return {
 		notes, attachments, warnings, uncached,

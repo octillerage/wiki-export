@@ -35,6 +35,24 @@ try{
  const transform=()=>img.evaluate(el=>getComputedStyle(el).transform);
  assert.equal(await p.locator('main a[data-view-image]').count(),2);
  assert.equal(await p.locator('main a[href="assets/Book.pdf"]:not([download])').count(),1);
+ await p.setViewportSize({width:320,height:640});
+ const thumbnail=p.locator('main a[data-view-image]').first();
+ const original=await thumbnail.textContent();
+ await thumbnail.evaluate(el=>{el.textContent='Long diagram name '.repeat(20)+'.png';});
+ await thumbnail.focus();await thumbnail.press('Enter');
+ await img.evaluate(el=>el.decode());
+ const closeBox=await viewer.getByRole('button',{name:'Close viewer'}).boundingBox();
+ assert(closeBox.x>=0 && closeBox.x+closeBox.width<=320);
+ assert(await viewer.evaluate(el=>el.scrollWidth<=el.clientWidth));
+ const initial=await transform();
+ await viewer.getByRole('button',{name:'Zoom in'}).click();
+ assert.notEqual(initial,await transform());
+ await viewer.getByRole('button',{name:'Fit image'}).click();
+ assert.equal(initial,await transform());
+ await p.keyboard.press('Escape');await viewer.waitFor({state:'hidden'});
+ assert(await thumbnail.evaluate(el=>document.activeElement===el));
+ await thumbnail.evaluate((el,name)=>{el.textContent=name;},original);
+ await p.setViewportSize({width:1280,height:720});
  for(const name of ['Plan.excalidraw','Photo.png']){
   await p.getByText(name,{exact:true}).first().click();
   await img.evaluate(el=>el.decode());

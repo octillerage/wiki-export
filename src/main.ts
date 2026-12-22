@@ -1,3 +1,4 @@
+import { diskMedia } from './media.ts';
 import { nativeExporter } from './excalidraw.ts';
 import { ExportDialog } from './export-dialog.ts';
 import { packingMeter } from './progress.ts';
@@ -92,15 +93,20 @@ export default class WikiExportPlugin extends Plugin {
 	onload() {
 		const version = this.manifest.version;
 		const start = () => { void this.runExport(); };
+		const scan = () => { void this.runExport(true); };
 		this.addCommand({ id: 'export-vault', name: 'Export Wiki', callback: start });
 		this.addSettingTab(new class extends PluginSettingTab {
 			display() {
 				this.containerEl.empty();
 				addHomepage(this.containerEl, this.app);
+				let extras=false;
+				new Setting(this.containerEl).setName('Include unindexed media')
+					.setDesc('Also scan vault folders for PDFs, drawings and images, including ignored files. Review before sharing. Applies only to the export button below.')
+					.addToggle(toggle=>toggle.onChange(value=>{extras=value;}));
 				new Setting(this.containerEl)
 					.setName('Wiki Export v' + version)
 					.setDesc('Save notes, images, PDFs, drawings and linked attachments as a read-only offline wiki.')
-					.addButton(button => button.setButtonText('Export Wiki').setTooltip('Unga Bunga Make Wiki').setCta().onClick(start));
+					.addButton(button => button.setButtonText('Export Wiki').setTooltip('Unga Bunga Make Wiki').setCta().onClick(()=>extras ? scan() : start()));
 			}
 		}(this.app, this));
 	}
@@ -109,7 +115,7 @@ export default class WikiExportPlugin extends Plugin {
 		this.active?.abort();
 	}
 
-	private async runExport() {
+	private async runExport(extras=false) {
 		if (this.active) {
 			new Notice('An export is already running.');
 			return;
@@ -132,7 +138,7 @@ export default class WikiExportPlugin extends Plugin {
 			if (selection.canceled || !selection.filePath || control.signal.aborted) return;
 			progress = new ExportDialog(this.app, control);
 			progress.open();
-			const result = await this.exportTo(selection.filePath, control.signal, progress, true);
+			const result = await this.exportTo(selection.filePath, control.signal, progress, true, extras);
 			const bytes = await stat(result.target).then(file=>file.size).catch(()=>undefined);
 			progress.complete(result,bytes);
 		} catch (error) {
@@ -146,7 +152,7 @@ export default class WikiExportPlugin extends Plugin {
 		}
 	}
 
-	async exportTo(destination: string, signal = new AbortController().signal, progress?: ExportDialog, nativeSave=false) {
+	async exportTo(destination: string, signal = new AbortController().signal, progress?: ExportDialog, nativeSave=false, extras=false) {
 		const { vault } = this.app;
 		if (!(vault.adapter instanceof FileSystemAdapter)) throw new Error('File system vault required.');
 		const root = await realpath(vault.adapter.getBasePath());
@@ -156,13 +162,13 @@ export default class WikiExportPlugin extends Plugin {
 			signal.throwIfAborted();
 			progress?.reading(path);
 			await sourceFile(root, path);
-		});
+		},extras ? await diskMedia(root,vault.configDir,signal) : []);
 		signal.throwIfAborted();
 		const weights = new Map<string,number>();
 		const sizes=new Map(vault.getFiles().map(file=>[file.path,file.stat?.size??0]));
 		for (const note of snapshot.notes) weights.set(outputPath(note.path),2048+Math.ceil(Buffer.byteLength(note.markdown)*.6));
 		for (const asset of snapshot.attachments) {
-			const bytes=sizes.get(asset) ?? 0;
+			const bytes=sizes.get(asset) ?? (await stat(await sourceFile(root,asset))).size;
 			weights.set(outputPath(asset),Math.max(1,Math.ceil(bytes*(bytes>16777216?2.34:2))));
 		}
 		progress?.prepare(snapshot.notes.length,snapshot.attachments.length,[...weights.values()].reduce((a,b)=>a+b,0));
@@ -180,7 +186,7 @@ export default class WikiExportPlugin extends Plugin {
 		const rich = await prepareRich(snapshot.notes, signal, prism, mermaid);
 		if (snapshot.attachments.some(path => /\.pdf$/i.test(path))) {
 			const lib = await loadPdfJs().catch(() => undefined) as PdfLibrary | undefined;
-			if (lib) rich.pdf = (path, abort) => rasterize(lib, path, abort);
+			if (lib) rich.pdf = (path, abort, page) => rasterize(lib, path, abort, page);
 		}
 		rich.renderDrawing=nativeExporter(this.app);
 		rich.drawingWarnings=[];

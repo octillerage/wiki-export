@@ -1,6 +1,22 @@
 export function mountViewer() {
 	const main=document.querySelector('main');
 	if(!main) return;
+	for(const button of Array.from(main.querySelectorAll<HTMLButtonElement>('button.copy-path'))){
+		const path=button.previousElementSibling;
+		if(!path?.matches('code.share-path')) continue;
+		button.onclick=()=>{
+			const select=()=>{
+				const range=document.createRange();
+				range.selectNodeContents(path);
+				const selection=window.getSelection();
+				selection?.removeAllRanges();
+				selection?.addRange(range);
+				button.textContent='Selected — press Ctrl+C';
+			};
+			if(!navigator.clipboard) {select();return;}
+			void navigator.clipboard.writeText(path.textContent??'').then(()=>{button.textContent='Copied';},select);
+		};
+	}
 	const dialog=document.createElement('dialog');
 	dialog.className='wiki-viewer';
 	dialog.setAttribute('aria-label','Image viewer');
@@ -10,7 +26,6 @@ export function mountViewer() {
 	const stage=document.createElement('div');
 	const picture=document.createElement('img');
 	stage.append(picture);
-	tools.append(title);
 	dialog.append(tools,stage);
 	document.body.append(dialog);
 	let zoom=1,x=0,y=0;
@@ -37,11 +52,12 @@ export function mountViewer() {
 		button.onclick=run;
 		tools.append(button);
 	}
+	action('Close','Close viewer',()=>dialog.close());
 	action('−','Zoom out',()=>scale(1/1.4));
 	tools.append(level);
 	action('+','Zoom in',()=>scale(1.4));
 	action('Fit','Fit image',fit);
-	action('Close','Close viewer',()=>dialog.close());
+	tools.append(title);
 	dialog.onclose=()=>{touches.clear();picture.removeAttribute('src');};
 	picture.onerror=()=>{if(dialog.open) title.textContent='Preview unavailable. Try downloading the original.';};
 	function openImage(src:string,name:string) {
@@ -61,7 +77,7 @@ export function mountViewer() {
 		stage.setPointerCapture(e.pointerId);
 		touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
 	};
-	stage.onlostpointercapture=e=>{touches.delete(e.pointerId);};
+	stage.onpointerup=stage.onpointercancel=stage.onlostpointercapture=e=>{touches.delete(e.pointerId);};
 	stage.onpointermove=e=>{
 		const last=touches.get(e.pointerId);
 		if(!last) return;
@@ -108,7 +124,7 @@ export function mountViewer() {
 		const files=document.createElement('a');
 		files.href=new URL('Files.html',home.href).href;
 		files.textContent='Browse files';
-		nav.querySelector('input')?.after(files);
+		nav.prepend(files);
 	}
 }
 export const viewerStyle = `
