@@ -20,7 +20,7 @@ test('ZIP is self-contained, cleanly replaced, and preserves source and prior by
 	await exportZip(vault, path, first, 'My Wiki');
 	const before = await readFile(path);
 	const entries = unzipSync(before);
-	assert.deepEqual(Object.keys(entries).sort(), ['About.html','Files.html','Open Wiki.html','Search.html','assets/diagram.png','downloads/0.js','file-pages/diagram.png.html','pages/A & B/旧.html','pages/Removed.html','reader.js','search.js','wiki.css']);
+	assert.deepEqual(Object.keys(entries).sort(), ['About.html','Files.html','Open Wiki.html','Search.html','assets/diagram.png','downloads/0.html','file-pages/diagram.png.html','pages/A & B/旧.html','pages/Removed.html','reader.js','search.js','wiki.css']);
 	const deep = Buffer.from(entries['pages/A & B/旧.html']).toString();
 	assert.match(deep, /\.\.\/\.\.\/Open%20Wiki.html/);
 	assert.match(deep, /script-src 'nonce-/);

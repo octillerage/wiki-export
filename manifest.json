@@ -1,7 +1,7 @@
 {
 	"id": "wiki-export",
 	"name": "Wiki Export",
-	"version": "0.4.15",
+	"version": "0.4.16",
 	"minAppVersion": "1.14.4",
 	"description": "Save a searchable offline wiki as a ZIP archive on Windows.",
 	"author": "octillerage",

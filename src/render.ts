@@ -11,7 +11,7 @@ export function renderDocument(title: string, articleHtml: string, navigation = 
 <div class="page-controls"><button id="page-contents" aria-pressed="true">Contents</button><button id="page-links" aria-pressed="false">Links</button><input id="page-filter" type="search" placeholder="Search this page..." aria-label="Search this page"></div>
 <div id="page-results"></div></aside>` : '';
 	const safe = escapeHtml(title);
-	const csp = nonce ? policy.replace("script-src 'none'", "script-src 'nonce-" + nonce + "'") : policy;
+	const csp = nonce ? policy.replace("script-src 'none'", "frame-src 'self' file:; script-src 'nonce-" + nonce + "'") : policy;
 	const home = nonce ? 'Open Wiki.html' : 'index.html';
 	const script = nonce ? `<script defer nonce="${nonce}" src="${relativeHref(from, from === 'Search.html' ? 'search.js' : 'reader.js')}"></script>` : '';
 	return `<!doctype html>
@@ -26,6 +26,7 @@ ${script}</head>
 <body>
 <header><a href="${relativeHref(from, home)}">${escapeHtml(vault)}</a></header>
 <div class="layout">${navigation}<main><h1 id="${escapeHtml(headingId(title))}">${safe}</h1>${articleHtml}${nonce ? `<footer><a href="${relativeHref(from, 'About.html')}">About this wiki</a> · <a href="${relativeHref(from, 'Files.html')}">Files</a></footer>` : ''}</main>${aside}</div>
+${nonce && from !== 'Search.html' ? '<iframe hidden id="wiki-save" title="Save attachment" sandbox="allow-scripts"></iframe>' : ''}
 </body>
 </html>`;
 }

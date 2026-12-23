@@ -1,4 +1,3 @@
-import { focusExplorer } from './focus-explorer.ts';
 import { Modal, type App } from 'obsidian';
 import type { PackingUpdate } from './progress.ts';
 
@@ -116,14 +115,11 @@ export class ExportDialog extends Modal {
 				type Shell={showItemInFolder:(path:string)=>void};
 				const electron=window.require('electron') as {
 					shell?:Shell;
-					remote?:{shell?:Shell;getCurrentWindow?:()=>{blur:()=>void}};
+					remote?:{shell?:Shell};
 				};
 				const shell=electron.shell??electron.remote?.shell;
 				if (!shell) throw new Error();
 				shell.showItemInFolder(result.target);
-				focusExplorer(result.target,()=>{
-					if (this.modalEl.isConnected) info.createDiv({text:'Windows did not confirm focus. The ZIP is in '+result.target});
-				});
 			} catch {
 				info.createDiv({text:'Could not open File Explorer. Copy the path above to locate your ZIP.'});
 				reveal.disabled=true;

@@ -66,68 +66,64 @@ export function lookup(terms: Index[2], query: string) {
 }
 
 // Serialized as a classic script. Keep this function independent of plugin globals.
-function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [string, string[]][], edges: [number, number][], mount: typeof mountGraph, noteCount: number, pageTools: typeof mountPagePanel, aliases:string[][]) {
+function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [string, number][], edges: [number, number][], mount: typeof mountGraph, noteCount: number, pageTools: typeof mountPagePanel, aliases:string[][], saveKey:string) {
 	document.querySelectorAll<HTMLElement>('.pdf-pages').forEach(panel => {
 		const page = panel.children[Number(panel.dataset.page) - 1];
 		if (page instanceof HTMLElement) panel.scrollTop = page.offsetTop;
 	});
 	const root = document.querySelector<HTMLAnchorElement>('header a')!.href;
-	const nonce = document.querySelector<HTMLScriptElement>('script[nonce]')?.nonce;
-	const files = new Map(downloads.map(([url, path]) => [new URL(url, root).href, path]));
-	document.querySelectorAll<HTMLAnchorElement>('a[download]').forEach(link => {
-		const scripts = files.get(link.href);
-		if (!scripts || !nonce) return;
-		link.addEventListener('click', event => {
-			event.preventDefault();
-			if (link.ariaBusy === 'true') return;
-			link.ariaBusy = 'true';
-			const parts: Blob[] = [];
-			let index = 0;
-			let payload = document.createElement('script') as HTMLScriptElement & { deliver?: (chunks: string[]) => void };
-			payload.nonce = nonce;
-			payload.src = new URL(scripts[index]!, root).href;
-			function cleanup() {
-				link.ariaBusy = 'false';
-				payload.remove();
-			}
-			payload.deliver = chunks => {
-				const buffers = chunks.map(chunk => {
-					const decoded = atob(chunk);
-					const bytes = new Uint8Array(decoded.length);
-					for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i);
-					return bytes;
-				});
-				parts.push(new Blob(buffers));
-				if (++index < scripts.length) return;
-				const save = document.createElement('a');
-				save.download = decodeURIComponent(link.pathname.split('/').pop()!);
-				const url = URL.createObjectURL(new Blob(parts, { type: 'application/octet-stream' }));
-				save.href = url;
-				save.click();
-				window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-			};
-			payload.onload = () => {
-				if (index >= scripts.length) cleanup();
-				else {
-					const next = document.createElement('script') as typeof payload;
-					next.nonce = payload.nonce;
-					next.src = new URL(scripts[index]!, root).href;
-					next.deliver = payload.deliver;
-					next.onload = payload.onload;
-					next.onerror = payload.onerror;
-					payload.replaceWith(next);
-					payload = next;
-				}
-			};
-			payload.onerror = () => {
-				cleanup();
-				link.textContent = 'Open original to save';
-				link.removeAttribute('download');
-				location.href = link.href;
-			};
-			document.head.append(payload);
+	// Local file origins can ignore the download attribute. Only navigate the
+	// sandbox to numbered, exporter-generated pages, never to vault content.
+	const frame=document.querySelector<HTMLIFrameElement>('#wiki-save');
+	const files=new Map(downloads.map(([url,id])=>[new URL(url,root).href,id]));
+	if (frame && location.protocol==='file:') {
+		let busy=false;
+		document.querySelectorAll<HTMLAnchorElement>('a[download]').forEach(link=>{
+			const id=files.get(link.href);
+			if (id===undefined) return;
+			link.addEventListener('click',event=>{
+				if (!link.hasAttribute('download')) return;
+				event.preventDefault();
+				if (busy) return;
+				busy=true;
+				link.ariaBusy='true';
+				const channel=new MessageChannel();
+				const finish=(failed:boolean)=>{
+					window.clearTimeout(timer);
+					window.removeEventListener('message',receive);
+					channel.port1.close();
+					channel.port2.close();
+					frame.removeAttribute('src');
+					link.ariaBusy='false';
+					busy=false;
+					if (failed) {
+						link.textContent='Open original to save';
+						link.removeAttribute('download');
+					}
+				};
+				channel.port1.onmessage=(message:MessageEvent<unknown>)=>{
+					if (!(message.data instanceof Blob)) return finish(true);
+					const save=document.createElement('a');
+					save.download=decodeURIComponent(link.pathname.split('/').pop()!);
+					const url=URL.createObjectURL(message.data);
+					save.href=url;
+					document.body.append(save);
+					save.click();
+					save.remove();
+					window.setTimeout(()=>URL.revokeObjectURL(url),60000);
+					finish(false);
+				};
+				const receive=(message:MessageEvent)=>{
+					if (message.source!==frame.contentWindow || message.data!=='wiki-save-ready') return;
+					window.removeEventListener('message',receive);
+					frame.contentWindow?.postMessage(saveKey,'*',[channel.port2]);
+				};
+				const timer=window.setTimeout(()=>finish(true),30000);
+				window.addEventListener('message',receive);
+				frame.src=new URL('downloads/'+id+'.html',root).href;
+			});
 		});
-	});
+	}
 	const panel = document.querySelector('nav')!;
 	const input = document.createElement('input');
 	input.type = 'search';
@@ -330,13 +326,13 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 	});
 }
 
-export function readerScript(notes: Snapshot['notes'], downloads: [string, string[]][] = [], backlinks: Snapshot['backlinks'] = new Map(), attachments: readonly string[] = []) {
+export function readerScript(notes: Snapshot['notes'], downloads: [string, number][] = [], backlinks: Snapshot['backlinks'] = new Map(), attachments: readonly string[] = [], saveKey='') {
 	const aliases=notes.map(note=>{
 		const fm=note.metadata?.frontmatter;
 		return [fm?.aliases,fm?.alias].flatMap((value:unknown):unknown[]=>Array.isArray(value)?value:[value]).filter((v):v is string=>typeof v==='string');
 	});
 	const data = JSON.stringify(makeIndex(notes,attachments)).replaceAll('<', '\\u003c');
-	return '(' + reader.toString() + ')(' + data + ',' + lookup.toString() + ',' + JSON.stringify(downloads) + ',' + JSON.stringify(graphEdges(notes, backlinks)) + ',' + mountGraph.toString() + ',' + notes.length + ',' + mountPagePanel.toString() + ',' + JSON.stringify(aliases).replaceAll('<','\\u003c') + ');';
+	return '(' + reader.toString() + ')(' + data + ',' + lookup.toString() + ',' + JSON.stringify(downloads) + ',' + JSON.stringify(graphEdges(notes, backlinks)) + ',' + mountGraph.toString() + ',' + notes.length + ',' + mountPagePanel.toString() + ',' + JSON.stringify(aliases).replaceAll('<','\\u003c') + ',' + JSON.stringify(saveKey) + ');';
 }
 
 // Serialized into reader.js. Keep all browser helpers local.

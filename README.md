@@ -92,6 +92,14 @@ Wiki Export automatically requests supported Templater cover photos from images.
 
 Open **About this wiki** to see note and attachment counts, theme and color scheme. Expand **Storage and largest files** to see how much space previews and offline downloads use.
 
+## File access and privacy
+
+Export runs on Windows desktop. The plugin reads notes, attachments and selected vault and plugin settings, including standalone files discovered in vault folders. It uses direct filesystem access to stream large files, check paths and write a temporary archive beside the ZIP destination you choose. It can replace the destination after confirmation. **Show in folder** asks Windows to select the saved ZIP. Windows may reuse an existing Explorer window.
+
+Supported Templater cover images are requested from images.unsplash.com during export. These requests send the photo identifier and image options to Unsplash. No upload of the vault or ZIP is needed. Without a connection, unavailable covers are skipped. The extracted wiki works locally. Following external links requires a connection.
+
+**Current vault** samples the active theme. Homepage detection, plugin information and native Excalidraw previews can use optional plugin integrations and depend on what the installed versions expose. Review **Files** and **About this wiki** before sharing.
+
 ## Build from source
 
 Use Node.js 24 and npm on Windows. Run these commands from the repository root.

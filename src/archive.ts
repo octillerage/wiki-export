@@ -1,3 +1,4 @@
+import { escapeHtml } from './markdown.ts';
 import { coverUrl } from './content.ts';
 import { viewerStyle, mountViewer } from './viewer.ts';
 import { StorageReport } from './storage.ts';
@@ -22,13 +23,42 @@ import { readerScript } from './reader.ts';
 import { renderPages } from './render.ts';
 import { wikiCss } from './styles.ts';
 
-// Edge ignores download on cross-origin file URLs. Load original bytes on demand via a nonce-authorized script.
-async function* downloadPayload(source: AsyncIterable<Buffer> | Buffer[]) {
-	yield Buffer.from('document.currentScript.deliver([');
-	for await (const chunk of source) {
-		yield Buffer.from('"' + chunk.toString('base64') + '",');
+// Standalone offline helper. The script is fixed at export time. File bytes
+// are inert base64 text, never interpreted as code or used as a URL.
+function saveOfflineFile() {
+	const link = document.querySelector<HTMLAnchorElement>('a[download]')!;
+	const chunks = document.querySelector('pre')!.textContent.split('\n');
+	const parts: Blob[] = [];
+	for (const chunk of chunks) {
+		if (!chunk) continue;
+		const data = atob(chunk);
+		const bytes = new Uint8Array(data.length);
+		for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i);
+		parts.push(new Blob([bytes]));
 	}
-	yield Buffer.from(']);');
+	const payload=new Blob(parts, {type:'application/octet-stream'});
+	if (window.parent===window) {
+		link.href=URL.createObjectURL(payload);
+		return;
+	}
+	// file: frames have opaque origins. Send bytes only over the requesting
+	// reader's private port after checking that it belongs to this export.
+	const key=link.dataset.export;
+	window.addEventListener('message',(event:MessageEvent)=>{
+		if (!key || event.source!==window.parent || event.data!==key || !event.ports[0]) return;
+		event.ports[0].postMessage(payload);
+		event.ports[0].close();
+	},{once:true});
+	window.parent.postMessage('wiki-save-ready','*');
+}
+
+async function* downloadPayload(source: AsyncIterable<Buffer> | Buffer[], name:string, nonce:string, saveKey:string, signal:AbortSignal) {
+	yield Buffer.from(`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'"><title>Save file</title><a data-export="${saveKey}" download="${escapeHtml(name)}">Save file</a><pre hidden>`);
+	for await (const chunk of source) {
+		signal.throwIfAborted();
+		for (let i=0;i<chunk.length;i+=65536) yield Buffer.from(chunk.subarray(i,i+65536).toString('base64')+'\n');
+	}
+	yield Buffer.from(`</pre><script nonce="${nonce}">(${saveOfflineFile.toString()})();</script>`);
 }
 
 function fingerprint(vault: string) {
@@ -297,20 +327,14 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 			if (/\.excalidraw$/i.test(path)) await preview(path, await readFile(await sourceFile(vault, path), 'utf8'));
 		}
 		const nonce = randomBytes(16).toString('base64');
+		const saveKey = randomBytes(16).toString('base64');
 
-		const downloads: [string, string[]][] = [];
-		let part = 0;
+		const downloads: [string, number][] = [];
 		async function downloadable(path: string, source: string | Buffer, owner:string) {
-			const scripts: string[] = [];
-			const size = typeof source === 'string' ? (await stat(source)).size : source.length;
-			const limit = 16 * 1024 * 1024;
-			for (let start = 0; start < size || start === 0; start += limit) {
-				const script = 'downloads/' + part++ + '.js';
-				const bytes = typeof source === 'string' ? createReadStream(source, {start, end: start + limit - 1}) : [source.subarray(start, start + limit)];
-				await add(script, downloadPayload(bytes), size <= limit,owner,true);
-				scripts.push(script);
-			}
-			downloads.push([relativeHref('Open Wiki.html', path), scripts]);
+			const id=downloads.length;
+			const bytes=typeof source==='string' ? createReadStream(source) : [source];
+			await add('downloads/'+id+'.html',downloadPayload(bytes,path.split('/').pop()!,nonce,saveKey,signal),true,owner,true);
+			downloads.push([relativeHref('Open Wiki.html',path),id]);
 		}
 		for (const asset of snapshot.attachments) {
 			const path = await sourceFile(vault, asset);
@@ -327,7 +351,7 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 		}
 		const extra = css.includes('--wiki-retroma:1;') ? '\n;(' + retromaReader.toString() + ')();' : '';
 		const profileScript = rich?.profile ? '\n;(' + profileReader.toString() + ')();' : '';
-		await add('reader.js', readerScript(snapshot.notes, downloads, snapshot.backlinks, snapshot.attachments) + extra + profileScript + '\n;(' + searchShortcut.toString() + ')();\n;(' + mountViewer.toString() + ')();');
+		await add('reader.js', readerScript(snapshot.notes, downloads, snapshot.backlinks, snapshot.attachments, saveKey) + extra + profileScript + '\n;(' + searchShortcut.toString() + ')();\n;(' + mountViewer.toString() + ')();');
 		await add('search.js', searchScript(snapshot.notes,snapshot.attachments));
 		const notePaths=new Map(snapshot.notes.map(n=>[outputPath(n.path),n.path]));
 		for (const asset of snapshot.attachments) notePaths.set(attachmentPage(asset),asset);

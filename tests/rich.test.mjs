@@ -137,7 +137,7 @@ test('PDF pages scroll from the requested page, downloads retain bytes, and ordi
 		assert.match(html,/download href="[^"]+Field%20Manual.pdf">Download PDF/);
 		assert.match(html,/download href="[^"]+diagram.png">Download image/);
 	}
-	const chunks = [...text('downloads/0.js').matchAll(/"([A-Za-z0-9+/=]+)"/g)].map(match=>Buffer.from(match[1],'base64'));
+	const chunks = [...text('downloads/0.html').split('<pre hidden>')[1].split('</pre>')[0].matchAll(/^([A-Za-z0-9+/=]+)$/gm)].map(match=>Buffer.from(match[1],'base64'));
 	assert.deepEqual(Buffer.concat(chunks),bytes);
 	assert.deepEqual(Buffer.from(entries['assets/Field Manual.pdf']),bytes);
 });

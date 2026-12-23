@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.16 — review candidate
+
+- Replace the offline reader's dynamic script loader with sandboxed download pages. Attachment bytes are stored as data and saved by the reader. Existing original files remain in the ZIP.
+- Use native Show in folder without launching PowerShell. Explorer may reuse an existing window.
+- Move fflate to development dependencies and update it to 0.7.5 for CVE-2026-45820. Correct package version labels in the lockfile to match the resolved archives.
+- Add offline download checks and document file access, online covers and optional integrations.
+
 ## 0.4.15
 
 **[Download wiki-export.zip](https://github.com/octillerage/wiki-export/releases/download/0.4.15/wiki-export.zip)** · [Install and export](https://github.com/octillerage/wiki-export#install)

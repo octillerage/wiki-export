@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-wiki-export",
-	"version": "0.4.15",
+	"version": "0.4.16",
 	"description": "Export a vault as a searchable offline HTML wiki.",
 	"main": "main.js",
 	"type": "module",
@@ -23,6 +23,7 @@
 		"esbuild": "0.25.5",
 		"eslint": "^9.39.4",
 		"eslint-plugin-obsidianmd": "^0.4.0",
+		"fflate": "0.7.5",
 		"globals": "^17.6.0",
 		"jiti": "^2.6.1",
 		"obsidian": "latest",
@@ -32,7 +33,6 @@
 	},
 	"private": true,
 	"dependencies": {
-		"fflate": "https://registry.npmjs.org/fflate/-/fflate-0.7.4.tgz",
 		"katex": "https://registry.npmjs.org/katex/-/katex-0.16.21.tgz",
 		"lz-string": "1.5.0",
 		"markdown-it": "14.3.0",
