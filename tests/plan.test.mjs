@@ -101,7 +101,7 @@ test('a disposable vault snapshot maps the graph without changing any source byt
 
 test('an uncached note survives and unreferenced files are included', async () => {
 	const graph = await snapshotVault({
-		vault: { getFiles: () => [{ path: 'A.MD' }, { path: 'unused.txt' }], cachedRead: async () => 'text' },
+		vault: { configDir:'CustomConfig', getFiles: () => [{ path: 'CustomConfig/private.md' }, { path: 'A.MD' }, { path: 'unused.txt' }], cachedRead: async () => 'text' },
 		metadataCache: { getFileCache: () => null, getFirstLinkpathDest: () => assert.fail() },
 	});
 	assert.deepEqual(graph.uncached, ['A.MD']);

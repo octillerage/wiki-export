@@ -110,6 +110,7 @@ export class ExportDialog extends Modal {
 		}
 		info.createDiv({text:'Extract the ZIP, then open Open Wiki.html.'});
 		const reveal=this.actions.createEl('button',{text:'Show in folder',cls:'mod-cta'});
+		const hint=info.createDiv({attr:{role:'status'}});
 		reveal.onclick=()=>{
 			try {
 				type Shell={showItemInFolder:(path:string)=>void};
@@ -120,8 +121,9 @@ export class ExportDialog extends Modal {
 				const shell=electron.shell??electron.remote?.shell;
 				if (!shell) throw new Error();
 				shell.showItemInFolder(result.target);
+				hint.setText('If File Explorer opened in the background, click its flashing icon on the taskbar.');
 			} catch {
-				info.createDiv({text:'Could not open File Explorer. Copy the path above to locate your ZIP.'});
+				hint.setText('Could not open File Explorer. Copy the path above to locate your ZIP.');
 				reveal.disabled=true;
 			}
 		};

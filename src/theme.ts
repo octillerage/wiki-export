@@ -20,7 +20,7 @@ export function localTexture(value: string, images: ReadonlyMap<string, string>)
 }
 
 export function captureTheme(doc: Document, images: ReadonlyMap<string, string> = new Map()) {
-	const probe = doc.createElement('div');
+	const probe = doc.createDocumentFragment().createDiv();
 	probe.className = 'workspace-leaf-content';
 	probe.dataset.type = 'markdown';
 	probe.hidden = true;
@@ -48,7 +48,7 @@ export function captureTheme(doc: Document, images: ReadonlyMap<string, string> 
 		const dark = doc.body.classList.contains('theme-dark');
 		let css = '\n:root{color-scheme:' + (dark ? 'dark' : 'light') + '}\n';
 		const body = getComputedStyle(doc.body);
-		const palette = doc.createElement('canvas').getContext('2d');
+		const palette = probe.createEl('canvas').getContext('2d');
 		const color = (key: string, fallback: string) => {
 			const value = body.getPropertyValue(key).trim();
 			if (!CSS.supports('color', value) || !palette) return fallback;

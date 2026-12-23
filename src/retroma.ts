@@ -152,7 +152,7 @@ export function retromaReader() {
 			if (document.activeElement === input) return;
 			let index = 0;
 			for (const item of Array.from(panel.children)) {
-				if (!(item instanceof HTMLElement) || item.offsetTop > panel.scrollTop + panel.clientHeight / 2) break;
+				if (!(item instanceof panel.ownerDocument.defaultView!.HTMLElement) || item.offsetTop > panel.scrollTop + panel.clientHeight / 2) break;
 				index++;
 			}
 			input.value = String(Math.max(1, index));

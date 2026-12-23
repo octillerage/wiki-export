@@ -2,6 +2,9 @@
 
 ## 0.4.16 — review candidate
 
+- Update KaTeX and markdown-it to patched releases. Respect custom configuration folders and improve window compatibility.
+- Show a taskbar hint after Show in folder if Explorer is behind another window.
+
 - Replace the offline reader's dynamic script loader with sandboxed download pages. Attachment bytes are stored as data and saved by the reader. Existing original files remain in the ZIP.
 - Use native Show in folder without launching PowerShell. Explorer may reuse an existing window.
 - Move fflate to development dependencies and update it to 0.7.5 for CVE-2026-45820. Correct package version labels in the lockfile to match the resolved archives.

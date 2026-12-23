@@ -1,4 +1,4 @@
-markdown-it 14.3.0 (MIT)
+markdown-it 14.3.3 (MIT)
 
 Copyright (c) 2014 Vitaly Puzrin, Alex Kocharin.
 
@@ -448,7 +448,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-KaTeX 0.16.21 (MathML generation only)
+KaTeX 0.18.2 (MathML generation only)
 The MIT License (MIT)
 
 Copyright (c) 2013-2020 Khan Academy and other contributors

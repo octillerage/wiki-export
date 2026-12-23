@@ -261,7 +261,7 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 	pageTools(names,urls,aliases);
 	mount(names.slice(0,noteCount), urls.slice(0,noteCount), edges, current < noteCount ? current : -1, root);
 	branch(tree, names.map((_, i) => i), 0);
-	requestAnimationFrame(()=>{
+	window.requestAnimationFrame(()=>{
 		if (scroll!==undefined) panel.scrollTop=scroll;
 		else if (panel.scrollHeight>panel.clientHeight) {
 			const active=tree.querySelector('[aria-current="page"]');
@@ -493,7 +493,7 @@ function mountPagePanel(names:string[],urls:string[],aliases:string[][]) {
 	const onScroll=()=>{
 		if (pending || mode) return;
 		pending=true;
-		requestAnimationFrame(()=>{pending=false;track();});
+		window.requestAnimationFrame(()=>{pending=false;track();});
 	};
 	main.addEventListener('scroll',onScroll,{passive:true});
 	window.addEventListener('scroll',onScroll,{passive:true});

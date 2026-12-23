@@ -1,10 +1,9 @@
 export function samplePalette(doc: Document) {
 	const result: Record<string,string> = { Mode: doc.body.classList.contains('theme-dark') ? 'Dark' : 'Light' };
 	const body = getComputedStyle(doc.body);
-	const probe = doc.createElement('span');
+	const probe = doc.body.createSpan();
 	probe.hidden = true;
-	doc.body.appendChild(probe);
-	const ctx = doc.createElement('canvas').getContext('2d');
+	const ctx = probe.createEl('canvas').getContext('2d');
 	const names: Record<string,string> = {
 		'Page':'background-primary','Sidebar':'background-secondary','Paper':'rtm-bg-paper',
 		'Text':'text-normal','Muted':'text-muted','Accent':'text-accent','Link':'link-color',

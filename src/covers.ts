@@ -28,8 +28,8 @@ export function loadCover(url:string,signal:AbortSignal):Promise<Uint8Array> {
 				else reject(new Error('Not a JPEG'));
 			});
 		});
-		const timer=setTimeout(()=>request.destroy(new Error('Photo timed out')),8000);
-		request.on('close',()=>clearTimeout(timer));
+		const timer=window.setTimeout(()=>request.destroy(new Error('Photo timed out')),8000);
+		request.on('close',()=>window.clearTimeout(timer));
 		request.on('error',reject);
 	});
 }

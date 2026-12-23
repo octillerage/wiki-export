@@ -14,8 +14,8 @@ export function buildBacklinks(notes: readonly Pick<Note, 'path' | 'references'>
 	return incoming;
 }
 
-export async function snapshotVault(app: Pick<App, 'vault' | 'metadataCache'>, checkSource?: (path: string) => Promise<void>, extraMedia: string[] = [], config = '.obsidian') {
-	const files = [...app.vault.getFiles()].filter(file=>!file.path.split('/').some(part=>part.startsWith('.')) && !file.path.toLowerCase().startsWith(config.toLowerCase()+'/')).sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+export async function snapshotVault(app: Pick<App, 'vault' | 'metadataCache'>, checkSource?: (path: string) => Promise<void>, extraMedia: string[] = [], config = app.vault.configDir) {
+	const files = [...app.vault.getFiles()].filter(file=>!file.path.split('/').some(part=>part.startsWith('.')) && (!config || !file.path.toLowerCase().startsWith(config.toLowerCase()+'/'))).sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 	const paths = discoverFiles({ getFiles: () => files });
 	const byPath = new Map(files.map(file => [file.path, file]));
 	const assets = new Set([...paths.attachments,...extraMedia]);

@@ -33,9 +33,9 @@
 	},
 	"private": true,
 	"dependencies": {
-		"katex": "https://registry.npmjs.org/katex/-/katex-0.16.21.tgz",
+		"katex": "0.18.2",
 		"lz-string": "1.5.0",
-		"markdown-it": "14.3.0",
+		"markdown-it": "14.3.3",
 		"yazl": "3.3.1"
 	}
 }

@@ -194,7 +194,7 @@ export default class WikiExportPlugin extends Plugin {
 			signal.throwIfAborted();
 			progress?.reading(path);
 			await sourceFile(root, path);
-		},await diskMedia(root,vault.configDir,signal),vault.configDir);
+		},await diskMedia(root,vault.configDir,signal));
 		signal.throwIfAborted();
 		const weights = new Map<string,number>();
 		const sizes=new Map(vault.getFiles().map(file=>[file.path,file.stat?.size??0]));
