@@ -1,3 +1,4 @@
+import { loadCover } from './covers.ts';
 import { diskMedia } from './media.ts';
 import { nativeExporter } from './excalidraw.ts';
 import { ExportDialog } from './export-dialog.ts';
@@ -9,13 +10,14 @@ import { rasterize, type PdfLibrary } from './pdf.ts';
 import { outputPath, relativeHref } from './paths.ts';
 import { prepareRich, type Prism, type Mermaid } from './rich.ts';
 import { AbstractInputSuggest, type App, apiVersion, loadPdfJs, loadPrism, loadMermaid, FileSystemAdapter, Notice, Plugin, PluginSettingTab, Setting } from 'obsidian';
-import { realpath, stat } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { access, realpath, stat } from 'node:fs/promises';
 import { win32 } from 'node:path';
 import { homedir } from 'node:os';
-import { exportZip, zipTarget, selectedZip } from './archive.ts';
+import { exportZip, zipTarget, selectedZip, needsDownloadCopy } from './archive.ts';
 import { sourceFile } from './destination.ts';
 import { snapshotVault } from './plan.ts';
-import { captureTheme } from './theme.ts';
+import { appearances, appearanceCss, sampleHtml, wikiLight, type Appearance } from './appearance.ts';
 
 type SaveDialog = {
 	showSaveDialog(options: { defaultPath: string; filters: { name: string; extensions: string[] }[] }): Promise<{ canceled: boolean; filePath?: string }>;
@@ -89,24 +91,42 @@ function addHomepage(container: HTMLElement, app: App) {
 
 export default class WikiExportPlugin extends Plugin {
 	private active?: AbortController;
+	private readonly appearance:{choice:Appearance}={choice:'vault'};
 
 	onload() {
 		const version = this.manifest.version;
+		const appearance=this.appearance;
 		const start = () => { void this.runExport(); };
-		const scan = () => { void this.runExport(true); };
 		this.addCommand({ id: 'export-vault', name: 'Export Wiki', callback: start });
 		this.addSettingTab(new class extends PluginSettingTab {
 			display() {
 				this.containerEl.empty();
 				addHomepage(this.containerEl, this.app);
-				let extras=false;
-				new Setting(this.containerEl).setName('Include unindexed media')
-					.setDesc('Also scan vault folders for PDFs, drawings and images, including ignored files. Review before sharing. Applies only to the export button below.')
-					.addToggle(toggle=>toggle.onChange(value=>{extras=value;}));
 				new Setting(this.containerEl)
 					.setName('Wiki Export v' + version)
-					.setDesc('Save notes, images, PDFs, drawings and linked attachments as a read-only offline wiki.')
-					.addButton(button => button.setButtonText('Export Wiki').setTooltip('Unga Bunga Make Wiki').setCta().onClick(()=>extras ? scan() : start()));
+					.setDesc('Includes standalone files, even if no note links to them. Wiki Export automatically downloads any Templater covers from images.unsplash.com for offline viewing. Unavailable covers are skipped. Review vault contents before sharing.')
+					.addButton(button => button.setButtonText('Export Wiki').setClass('we-export-button').setTooltip('Unga Bunga Make Wiki').setCta().onClick(start));
+				const picker=new Setting(this.containerEl)
+					.setName('Wiki appearance')
+					.setDesc('Current vault follows Obsidian. Presets replace vault styling for this session only.');
+				const preview=this.containerEl.createEl('iframe',{cls:'we-appearance-preview',attr:{sandbox:'',title:'Wiki appearance preview'}});
+				preview.hidden=true;
+				const sample=this.containerEl.createEl('details',{cls:'we-style-sample'});
+				sample.createEl('summary',{text:'Show sample style'});
+				sample.createEl('p',{text:'Wiki Light CSS for the exported wiki'});
+				sample.createEl('pre').createEl('code',{text:wikiLight.trim()});
+				function refresh() {
+					preview.srcdoc=sampleHtml(appearanceCss(appearance.choice,document));
+				}
+				picker.addDropdown(menu=>menu.addOptions(appearances).setValue(appearance.choice).onChange(value=>{
+					if (value==='vault' || value==='light' || value==='dark') appearance.choice=value;
+					if (!preview.hidden) refresh();
+				})).addButton(button=>button.setButtonText('Preview').onClick(()=>{
+					preview.hidden=!preview.hidden;
+					button.setButtonText(preview.hidden?'Preview':'Hide preview');
+					if (preview.hidden) preview.removeAttribute('srcdoc');
+					else refresh();
+				}));
 			}
 		}(this.app, this));
 	}
@@ -115,7 +135,7 @@ export default class WikiExportPlugin extends Plugin {
 		this.active?.abort();
 	}
 
-	private async runExport(extras=false) {
+	private async runExport() {
 		if (this.active) {
 			new Notice('An export is already running.');
 			return;
@@ -129,16 +149,27 @@ export default class WikiExportPlugin extends Plugin {
 		this.active = control;
 		let progress: ExportDialog | undefined;
 		try {
-			const dialog = (window.require('electron') as { remote: { dialog: SaveDialog } }).remote.dialog;
-			const base=vault.adapter.getBasePath();
+			const {dialog,app} = (window.require('electron') as {remote:{dialog:SaveDialog;app?:{getPath(name:string):string}}}).remote;
+			let folder=homedir();
+			for (const name of ['downloads','documents']) {
+				try {
+					const candidate=app?.getPath(name) || win32.join(homedir(),name==='downloads'?'Downloads':'Documents');
+					if (!(await stat(candidate)).isDirectory()) continue;
+					await access(candidate,constants.W_OK);
+					folder=candidate;
+					break;
+				} catch {
+					// A redirected Windows folder may be offline.
+				}
+			}
 			const selection = await dialog.showSaveDialog({
-				defaultPath: win32.join(base.replaceAll('/', '\\').startsWith('\\\\') ? win32.join(homedir(),'Downloads') : win32.dirname(base), vault.getName() + '-Wiki.zip'),
+				defaultPath: win32.join(folder,vault.getName()+'-Wiki.zip'),
 				filters: [{ name: 'ZIP archive', extensions: ['zip'] }],
 			});
 			if (selection.canceled || !selection.filePath || control.signal.aborted) return;
 			progress = new ExportDialog(this.app, control);
 			progress.open();
-			const result = await this.exportTo(selection.filePath, control.signal, progress, true, extras);
+			const result = await this.exportTo(selection.filePath, control.signal, progress, true);
 			const bytes = await stat(result.target).then(file=>file.size).catch(()=>undefined);
 			progress.complete(result,bytes);
 		} catch (error) {
@@ -152,25 +183,38 @@ export default class WikiExportPlugin extends Plugin {
 		}
 	}
 
-	async exportTo(destination: string, signal = new AbortController().signal, progress?: ExportDialog, nativeSave=false, extras=false) {
+	async exportTo(destination: string, signal = new AbortController().signal, progress?: ExportDialog, nativeSave=false) {
 		const { vault } = this.app;
 		if (!(vault.adapter instanceof FileSystemAdapter)) throw new Error('File system vault required.');
 		const root = await realpath(vault.adapter.getBasePath());
 		const targetPath=await zipTarget(root, destination);
 		const selection=nativeSave ? await selectedZip(targetPath) : undefined;
+		signal.throwIfAborted();
 		const snapshot = await snapshotVault(this.app, async path => {
 			signal.throwIfAborted();
 			progress?.reading(path);
 			await sourceFile(root, path);
-		},extras ? await diskMedia(root,vault.configDir,signal) : []);
+		},await diskMedia(root,vault.configDir,signal),vault.configDir);
 		signal.throwIfAborted();
 		const weights = new Map<string,number>();
 		const sizes=new Map(vault.getFiles().map(file=>[file.path,file.stat?.size??0]));
-		for (const note of snapshot.notes) weights.set(outputPath(note.path),2048+Math.ceil(Buffer.byteLength(note.markdown)*.6));
-		for (const asset of snapshot.attachments) {
-			const bytes=sizes.get(asset) ?? (await stat(await sourceFile(root,asset))).size;
-			weights.set(outputPath(asset),Math.max(1,Math.ceil(bytes*(bytes>16777216?2.34:2))));
+		let total=0;
+		let largest=0;
+		for (const note of snapshot.notes) {
+			const bytes=Buffer.byteLength(note.markdown);
+			total+=bytes;
+			largest=Math.max(largest,bytes);
+			weights.set(outputPath(note.path),2048+Math.ceil(bytes*.6));
 		}
+		for (const asset of snapshot.attachments) {
+			signal.throwIfAborted();
+			const bytes=sizes.get(asset) ?? (await stat(await sourceFile(root,asset))).size;
+			total+=bytes;
+			largest=Math.max(largest,bytes);
+			weights.set(outputPath(asset),Math.max(1,Math.ceil(bytes*(needsDownloadCopy(asset,bytes)?(bytes>16777216?2.34:2):1))));
+		}
+		if (total>1024**3 || largest>100*1024**2) progress?.showLargeExport(total);
+		signal.throwIfAborted();
 		progress?.prepare(snapshot.notes.length,snapshot.attachments.length,[...weights.values()].reduce((a,b)=>a+b,0));
 		const meter=progress ? packingMeter(weights,data=>progress.update(data)) : undefined;
 		const images = new Map<string, string>();
@@ -179,7 +223,7 @@ export default class WikiExportPlugin extends Plugin {
 			const url = vault.adapter.getResourcePath(asset).split('?')[0]!;
 			images.set(url, relativeHref('wiki.css', outputPath(asset)));
 		}
-		const css = captureTheme(document, images);
+		const css = appearanceCss(this.appearance.choice,document,images);
 		const prism = await loadPrism().catch(() => undefined) as Prism | undefined;
 		const mermaid = snapshot.notes.some(n => n.markdown.includes('mermaid'))
 			? await loadMermaid().catch(() => undefined) as Mermaid | undefined : undefined;
@@ -190,11 +234,13 @@ export default class WikiExportPlugin extends Plugin {
 		}
 		rich.renderDrawing=nativeExporter(this.app);
 		rich.drawingWarnings=[];
+		rich.loadCover=loadCover;
+		rich.skippedCovers=[];
 		rich.info = exportInfo(this.app, this.manifest, apiVersion, savedHome(this.app));
 		rich.profile = await vaultProfile(root, vault.configDir, rich.info, samplePalette(document));
 		signal.throwIfAborted();
 		meter?.start('Checking destination');
 		const target = await exportZip(root, destination, snapshot, vault.getName(), css, signal, rich, meter, selection);
-		return { target, count: snapshot.notes.length, drawingWarnings:rich.drawingWarnings, warnings: snapshot.warnings };
+		return { target, skipped:rich.skippedCovers.length, count: snapshot.notes.length, drawingWarnings:rich.drawingWarnings, warnings: snapshot.warnings };
 	}
 }

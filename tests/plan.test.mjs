@@ -74,7 +74,7 @@ test('a disposable vault snapshot maps the graph without changing any source byt
 	assert.ok(home.includes('href="Reference/Overview.html"'));
 	assert.ok(home.includes('src="../assets/assets/plot.svg"'));
 	assert.ok(home.includes('href="../assets/assets/data.csv" download'));
-	assert.ok(home.includes('>Missing</a>'));
+	assert.ok(home.includes('<span>Missing</span>'));
 	assert.ok(home.includes('<h2>Backlinks</h2>'));
 	assert.ok(home.includes('>Guides/Start here</a>'));
 	assert.ok(home.includes('>Reference/Overview</a>'));
@@ -99,12 +99,12 @@ test('a disposable vault snapshot maps the graph without changing any source byt
 	assert.deepEqual(contents(), before);
 });
 
-test('an uncached note survives and unreferenced non-media files are excluded', async () => {
+test('an uncached note survives and unreferenced files are included', async () => {
 	const graph = await snapshotVault({
 		vault: { getFiles: () => [{ path: 'A.MD' }, { path: 'unused.txt' }], cachedRead: async () => 'text' },
 		metadataCache: { getFileCache: () => null, getFirstLinkpathDest: () => assert.fail() },
 	});
 	assert.deepEqual(graph.uncached, ['A.MD']);
-	assert.deepEqual([...graph.outputs], [['A.MD', 'pages/A.html']]);
-	assert.deepEqual(graph.attachments, []);
+	assert.deepEqual([...graph.outputs], [['A.MD', 'pages/A.html'], ['unused.txt','assets/unused.txt']]);
+	assert.deepEqual(graph.attachments, ['unused.txt']);
 });

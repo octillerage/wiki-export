@@ -14,12 +14,11 @@ export function buildBacklinks(notes: readonly Pick<Note, 'path' | 'references'>
 	return incoming;
 }
 
-export async function snapshotVault(app: Pick<App, 'vault' | 'metadataCache'>, checkSource?: (path: string) => Promise<void>, extraMedia: string[] = []) {
-	const files = [...app.vault.getFiles()].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+export async function snapshotVault(app: Pick<App, 'vault' | 'metadataCache'>, checkSource?: (path: string) => Promise<void>, extraMedia: string[] = [], config = '.obsidian') {
+	const files = [...app.vault.getFiles()].filter(file=>!file.path.split('/').some(part=>part.startsWith('.')) && !file.path.toLowerCase().startsWith(config.toLowerCase()+'/')).sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 	const paths = discoverFiles({ getFiles: () => files });
 	const byPath = new Map(files.map(file => [file.path, file]));
-	const candidates = new Set(paths.attachments);
-	const assets = new Set(paths.attachments.filter(path => /\.(?:png|jpe?g|gif|webp|svg|avif|bmp|tiff?|heic|pdf|excalidraw)$/i.test(path)));
+	const assets = new Set([...paths.attachments,...extraMedia]);
 	const notes: Note[] = [];
 	const warnings: ReturnType<typeof collectReferences>['warnings'] = [];
 	const uncached: string[] = [];
@@ -30,18 +29,10 @@ export async function snapshotVault(app: Pick<App, 'vault' | 'metadataCache'>, c
 		const note = await readNote(app, file);
 		if (note.metadata === null) uncached.push(path);
 		const result = collectReferences(app.metadataCache, path, note.metadata);
-		for (const { target } of result.references) {
-			if (target !== null && candidates.has(target)) assets.add(target);
-		}
 		notes.push({ ...note, created: file.stat?.ctime, modified: file.stat?.mtime, references: result.references });
 		warnings.push(...result.warnings);
 	}
 
-	const known=new Set([...assets].map(path=>path.toLowerCase()));
-	for (const path of extraMedia) {
-		if (!known.has(path.toLowerCase())) assets.add(path);
-		known.add(path.toLowerCase());
-	}
 	const attachments = [...assets].sort();
 	return {
 		notes, attachments, warnings, uncached,

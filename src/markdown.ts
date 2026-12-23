@@ -17,14 +17,17 @@ export const escapeHtml = (value: string) => md.utils.escapeHtml(value).replaceA
 
 export type RichContent = {
 	info?: ExportInfo;
+	loadCover?: (url:string,signal:AbortSignal)=>Promise<Uint8Array>;
+	covers?: Map<string,string>;
 	profile?: VaultProfile;
 	backlinks?: Snapshot['backlinks'];
 	diagrams: Map<string, string>;
 	drawings?: Map<string, string>;
 	renderDrawing?: (path:string)=>Promise<string>;
 	drawingWarnings?: string[];
+	skippedCovers?: {url:string;owners:string[]}[];
 	pdf?: (file: string, signal: AbortSignal, page?: number) => AsyncIterable<PageImage>;
-	pages?: Map<string, {path: string; width: number; height: number}[]>;
+	pages?: Map<string, PdfPage[]>;
 	highlight?: (source: string, language: string) => string;
 };
 
@@ -141,6 +144,34 @@ function renderFence(block: Token, rich: RichContent, note: Note, from: string, 
 	}
 }
 
+// Accept only paired legacy color tags. Keep all other raw HTML disabled.
+md.inline.ruler.before('html_inline','font_color',(state,silent)=>{
+	if (state.src[state.pos]!=='<') return false;
+	const match=/^<font\s+color\s*=\s*(["']?)([a-z]{1,24}|#[a-f0-9]{3}(?:[a-f0-9]{3})?)\1\s*>([^<>]*)<\/font\s*>/i.exec(state.src.slice(state.pos,state.posMax));
+	if (!match) return false;
+	if (!silent) {
+		state.push('font_open','font',1).attrSet('color',match[2]!);
+		state.push('text','',0).content=match[3]!;
+		state.push('font_close','font',-1);
+	}
+	state.pos+=match[0].length;
+	return true;
+});
+
+function linkedText(text:string) {
+	if (/<[^>]*$|<[^>]+>/.test(text)) return tagged(text);
+	let start=0;
+	let html='';
+	for (const match of md.linkify.match(text)??[]) {
+		if (!/^https?:\/\//i.test(match.raw)) continue;
+		const href=webUrl(match.raw);
+		if (!href) continue;
+		html+=tagged(text.slice(start,match.index))+'<a href="'+escapeHtml(href)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(match.raw)+'</a>';
+		start=match.lastIndex;
+	}
+	return html+tagged(text.slice(start));
+}
+
 md.inline.ruler.before('link', 'wikilink', (state, silent) => {
 	const start = state.pos;
 	const embed = state.src.startsWith('![[', start);
@@ -168,6 +199,15 @@ md.inline.ruler.before('link', 'wikilink', (state, silent) => {
 	return true;
 });
 
+type PdfPage = {path: string; width: number; height: number};
+
+export function pdfPages(pages: PdfPage[], from: string, start = 1) {
+	const images = pages.map((page, index) =>
+	'<img loading="lazy" width="' + page.width + '" height="' + page.height +
+	'" src="' + escapeHtml(relativeHref(from, page.path)) + '" alt="Page ' + (index + 1) + '">').join('');
+	return (images ? '<span class="pdf-pages" tabindex="0" role="region" aria-label="PDF pages" data-page="' + start + '">' + images + '</span>' : '');
+}
+
 export function headingId(text: string): string {
 	return 'section-' + text.normalize('NFC').trim().toLowerCase().replace(/\s+/g, '-');
 }
@@ -180,9 +220,19 @@ function decode(value: string): string {
 	}
 }
 
+function webUrl(text:string) {
+	if (!/^https?:\/\//i.test(text)) return;
+	try {
+		const url=new URL(text);
+		return !url.username && !url.password && url.hostname ? url.href : undefined;
+	} catch { return; }
+}
+
 function properties(note: Note) {
 	const rows = visibleProperties(note).map(({ key, text }) => {
-		return '<dt>' + escapeHtml(key) + '</dt><dd>' + escapeHtml(text) + '</dd>';
+		const href=webUrl(text);
+		const value=href?'<a href="'+escapeHtml(href)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(text)+'</a>':escapeHtml(text);
+		return '<dt>' + escapeHtml(key) + '</dt><dd>' + value + '</dd>';
 	});
 	if (!rows.length) return '';
 	return '<details class="properties"><summary>Properties</summary><dl>' + rows.join('') + '</dl></details>';
@@ -237,12 +287,17 @@ export function renderArticle(note: Note, outputs: Snapshot['outputs'], rich?: R
 			decorate(block, tokens[i - 2]);
 		}
 		let linked = false;
+		let unavailable=false;
 		for (const token of block.children ?? []) {
 			if (token.type === 'link_open') linked = true;
-			if (token.type === 'link_close') linked = false;
-			if (!linked && token.type === 'text' && token.content.includes('#')) {
+			if (token.type === 'link_close') {
+				if (unavailable) token.tag='span';
+				unavailable=false;
+				linked=false;
+			}
+			if (!linked && token.type === 'text' && /#|https?:\/\//i.test(token.content)) {
 				token.type = 'html_inline';
-				token.content = tagged(token.content);
+				token.content = linkedText(token.content);
 			}
 			const image = token.type === 'image';
 			if (!image && token.type !== 'link_open') continue;
@@ -260,12 +315,9 @@ export function renderArticle(note: Note, outputs: Snapshot['outputs'], rich?: R
 				} else if (dest.asset && /\.pdf$/i.test(dest.target)) {
 					const pages = rich?.pages?.get(dest.target) ?? [];
 					const start = Number(/#page=(\d+)/i.exec(dest.href)?.[1] ?? 1);
-					const images = pages.map((page, index) =>
-						'<img loading="lazy" width="' + page.width + '" height="' + page.height +
-						'" src="' + escapeHtml(relativeHref(from, page.path)) + '" alt="Page ' + (index + 1) + '">').join('');
-					token.content = '<span class="media-links"><a class="pdf" href="' + escapeHtml(dest.href) + '">Open PDF · ' + label + '</a>' +
+					token.content = '<span class="media-links"><a target="_blank" rel="noopener noreferrer" class="pdf" href="' + escapeHtml(dest.href) + '">Open PDF · ' + label + '</a>' +
 						'<a download href="' + escapeHtml(relativeHref(from, outputPath(dest.target))) + '">Download PDF</a></span>' +
-						(images ? '<span class="pdf-pages" tabindex="0" role="region" aria-label="PDF pages" data-page="' + start + '">' + images + '</span>' : '');
+						pdfPages(pages, from, start);
 				} else if (!dest.asset && notes?.has(dest.target) && dest.target !== note.path && !raw.includes('#')) {
 					const embedded = notes.get(dest.target)!;
 					const alone = block.children?.length === 1 && tokens[i - 1]?.type === 'paragraph_open';
@@ -290,12 +342,22 @@ export function renderArticle(note: Note, outputs: Snapshot['outputs'], rich?: R
 				const drawing=rich?.drawings?.get(dest.target);
 				if (drawing) token.attrSet('href',relativeHref(from,drawing));
 				if (drawing || (dest.asset && /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i.test(dest.target))) token.attrSet('data-view-image','');
-				else if (dest.asset && !/\.pdf$/i.test(dest.target)) token.attrSet('download', '');
+				else if (dest.asset && /\.pdf$/i.test(dest.target)) { token.attrSet('target','_blank'); token.attrSet('rel','noopener noreferrer'); }
+				else if (dest.asset) token.attrSet('download', '');
 			} else {
-				token.attrSet('class', 'missing');
-				token.attrSet('title', 'Unavailable offline: ' + raw);
+				const external = webUrl(raw);
+				if (external) {
+					token.attrSet('href',external);
+					token.attrSet('target','_blank');
+					token.attrSet('rel','noopener noreferrer');
+				} else {
+					token.tag='span';
+					unavailable=true;
+				}
 			}
 		}
 	}
-	return (host && host !== 'Open Wiki.html' ? '' : properties(note)) + md.renderer.render(tokens, md.options, env);
+	const cover=rich?.covers?.get(note.path);
+	const banner=cover ? '<img class="note-cover" src="'+escapeHtml(relativeHref(from,cover))+'" alt="">' : '';
+	return (host && host !== 'Open Wiki.html' ? '' : properties(note)+banner) + md.renderer.render(tokens, md.options, env);
 }

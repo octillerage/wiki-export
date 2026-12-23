@@ -1,20 +1,25 @@
 import { graphEdges, mountGraph } from './graph.ts';
 import { articleBody, visibleProperties } from './content.ts';
 import type { Snapshot } from './markdown.ts';
-import { outputPath, relativeHref } from './paths.ts';
+import { attachmentPage, outputPath, relativeHref } from './paths.ts';
 
 type Index = [string[], string[], [string, number[]][]];
 
-export function makeIndex(notes: Snapshot['notes']): Index {
+export function makeIndex(notes: Snapshot['notes'], attachments: readonly string[] = []): Index {
 	const postings = new Map<string, number[]>();
 	const names: string[] = [];
 	const urls: string[] = [];
-	for (const [id, note] of notes.entries()) {
+	for (const note of notes) {
 		const name = note.path.slice(0, -3);
-		names.push(name);
-		urls.push(relativeHref('Open Wiki.html', outputPath(note.path)));
 		const body = /\.excalidraw\.md$/i.test(note.path) || /^excalidraw-plugin:/m.test(note.markdown)
 			? note.markdown.split(/^#+ Drawing\s*$/m)[0]!.split(/^\x60{3}(?:compressed-)?json/m)[0]! : articleBody(note) + ' ' + visibleProperties(note).map(p => p.key + ' ' + p.text).join(' ');
+		index(name,outputPath(note.path),body);
+	}
+	for (const path of attachments) index(path,attachmentPage(path),'');
+	function index(name:string, path:string, body:string) {
+		const id = names.length;
+		names.push(name);
+		urls.push(relativeHref('Open Wiki.html',path));
 		const counts = new Map<string, number>();
 		for (const [text, weight] of [[name, 1], [name.split('/').pop()!, 10], [body, 1]] as const) {
 			for (const term of text.normalize().toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []) {
@@ -61,7 +66,7 @@ export function lookup(terms: Index[2], query: string) {
 }
 
 // Serialized as a classic script. Keep this function independent of plugin globals.
-function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [string, string[]][], edges: [number, number][], mount: typeof mountGraph) {
+function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [string, string[]][], edges: [number, number][], mount: typeof mountGraph, noteCount: number, pageTools: typeof mountPagePanel, aliases:string[][]) {
 	document.querySelectorAll<HTMLElement>('.pdf-pages').forEach(panel => {
 		const page = panel.children[Number(panel.dataset.page) - 1];
 		if (page instanceof HTMLElement) panel.scrollTop = page.offsetTop;
@@ -126,26 +131,92 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 	const panel = document.querySelector('nav')!;
 	const input = document.createElement('input');
 	input.type = 'search';
-	input.placeholder = 'Search this vault';
+	input.placeholder = 'Quick search';
 	input.setAttribute('aria-label', input.placeholder);
 	const results = document.createElement('div');
 	const status = document.createElement('small');
 	status.setAttribute('role', 'status');
 	const tree = document.createElement('div');
 	const header=document.querySelector('header')!;
-	header.append(input);
-	const measure=()=>document.documentElement.style.setProperty('--wiki-bar',Math.ceil(header.getBoundingClientRect().height)+'px');
+	const title=header.querySelector<HTMLAnchorElement>('a')!;
+	title.title=title.textContent??'';
+	const actions=document.createElement('div');
+	actions.className='wiki-actions';
+	const home=document.createElement('a');
+	home.href=root;
+	home.textContent='Home';
+	home.className='vs-link';
+	actions.append(home);
+	header.append(input,actions);
+	header.classList.add('wiki-header');
+	const main=document.querySelector('main')!;
+	const measure=()=>{
+		// Take the scrollbar out of the trailing padding, keeping the reading column centered.
+		const style=getComputedStyle(main);
+		const gutter=Math.max(0,main.offsetWidth-main.clientWidth-parseFloat(style.borderLeftWidth)-parseFloat(style.borderRightWidth));
+		main.style.setProperty('--wiki-scrollbar',gutter+'px');
+		const treeBox=panel.getBoundingClientRect();
+		const page=main.getBoundingClientRect();
+		const center=page.left+page.width/2;
+		const origin=header.getBoundingClientRect().left;
+		const gap=parseFloat(getComputedStyle(main.parentElement!).columnGap) || 0;
+		const start=treeBox.right+gap;
+		const right=document.getElementById('page-panel');
+		if (right) header.style.setProperty('--tools-left',(right.getBoundingClientRect().left-origin)+'px');
+		const available=center-start-actions.getBoundingClientRect().width-12;
+		header.style.setProperty('--tree-left',(treeBox.left-origin)+'px');
+		header.style.setProperty('--tree-width',treeBox.width+'px');
+		header.style.setProperty('--actions-left',(start-origin)+'px');
+		header.style.setProperty('--page-center',(center-origin)+'px');
+		header.style.setProperty('--title-cap',Math.max(0,page.width-16)+'px');
+		header.style.setProperty('--title-width',Math.max(0,2*available)+'px');
+		header.classList.toggle('title-above',available<65);
+		document.documentElement.style.setProperty('--wiki-bar',Math.ceil(header.getBoundingClientRect().height)+'px');
+	};
+	const observer=new ResizeObserver(measure);
+	for (const el of [header,panel,main,actions]) observer.observe(el);
 	measure();
-	new ResizeObserver(measure).observe(header);
 	panel.replaceChildren(status, results, tree);
 	function link(id: number, label: string) {
 		const a = document.createElement('a');
-		a.textContent = label;
+		if (id < noteCount) a.textContent = label;
+		else {
+			const dot = label.lastIndexOf('.');
+			const hasExt = dot > label.lastIndexOf('/') + 1;
+			const caption = document.createElement('span');
+			caption.textContent = hasExt ? label.slice(0,dot) : label;
+			const badge = document.createElement('small');
+			badge.textContent = hasExt ? label.slice(dot+1).toUpperCase() : 'FILE';
+			a.title = names[id]!;
+			a.className = 'file-row';
+			a.append(caption,badge);
+		}
 		a.href = new URL(urls[id]!, root).href;
 		if (a.href === location.href.split('#')[0]) a.setAttribute('aria-current', 'page');
 		return a;
 	}
-	function branch(parent: Element, ids: number[], depth: number) {
+	const stateKey='wiki-tree:'+root;
+	let scroll:number|undefined;
+	const expanded=new Set<string>();
+	const counts=new Map<string,number>();
+	try {
+		const saved=JSON.parse(sessionStorage.getItem(stateKey) || 'null') as {url:string;open:string[];counts:[string,number][];scroll:number}|null;
+		sessionStorage.removeItem(stateKey);
+		if (saved?.url===location.href) {
+			for (const key of saved.open) expanded.add(key);
+			for (const [key,size] of saved.counts) counts.set(key,size);
+			scroll=saved.scroll;
+		}
+	} catch { /* Local file storage may be disabled. */ }
+	tree.addEventListener('click',event=>{
+		const a=event.target instanceof Element && event.target.closest('a');
+		if (!a || event.ctrlKey || event.metaKey || event.shiftKey) return;
+		const open=Array.from(tree.querySelectorAll<HTMLDetailsElement>('details[open]'),d=>d.dataset.folder);
+		try {
+			sessionStorage.setItem(stateKey,JSON.stringify({url:a.href,open,counts:[...counts],scroll:panel.scrollTop}));
+		} catch { /* Navigation works without storage. */ }
+	});
+	function branch(parent: Element, ids: number[], depth: number, folder='') {
 		const folders = new Map<string, number[]>();
 		const local: number[] = [];
 		for (const id of ids) {
@@ -162,26 +233,28 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 			const group = document.createElement('details');
 			const title = document.createElement('summary');
 			title.textContent = name;
+			const key=folder+name+'/';
+			group.dataset.folder=key;
 			group.append(title);
 			group.addEventListener('toggle', () => {
-				if (group.open && group.childElementCount === 1) branch(group, children, depth + 1);
+				if (group.open && group.childElementCount === 1) branch(group, children, depth + 1,key);
 			});
 			parent.append(group);
-			group.open = children.includes(current);
+			group.open = children.includes(current) || expanded.has(key);
+			if (group.open) branch(group,children,depth+1,key);
 		}
-		if (local.length > 50 && local.includes(current)) {
-			local.splice(local.indexOf(current), 1);
-			local.unshift(current);
-		}
+		local.sort((a,b)=>names[a]!.localeCompare(names[b]!,undefined,{numeric:true}));
+		const initial=Math.max(50,counts.get(folder) ?? 0,Math.ceil((local.indexOf(current)+1)/50)*50);
 		let shown = 0;
 		const more = document.createElement('button');
 		function showNotes() {
 			more.remove();
-			const batch = local.slice(shown, shown + 50);
+			const batch = local.slice(shown, shown ? shown + 50 : initial);
 			for (const id of batch) parent.append(link(id, names[id]!.split('/')[depth]!));
 			shown += batch.length;
+			if (shown>50) counts.set(folder,shown);
 			if (shown < local.length) {
-				more.textContent = 'More notes (' + (local.length - shown) + ')';
+				more.textContent = 'More items (' + (local.length - shown) + ')';
 				more.onclick = showNotes;
 				parent.append(more);
 			}
@@ -189,8 +262,19 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 		showNotes();
 	}
 	const current = urls.findIndex(url => new URL(url, root).href.replace(/%2B/gi, '+') === location.href.split('#')[0]?.replace(/%2B/gi, '+'));
-	mount(names, urls, edges, current, root);
+	pageTools(names,urls,aliases);
+	mount(names.slice(0,noteCount), urls.slice(0,noteCount), edges, current < noteCount ? current : -1, root);
 	branch(tree, names.map((_, i) => i), 0);
+	requestAnimationFrame(()=>{
+		if (scroll!==undefined) panel.scrollTop=scroll;
+		else if (panel.scrollHeight>panel.clientHeight) {
+			const active=tree.querySelector('[aria-current="page"]');
+			if (active) {
+				const offset=active.getBoundingClientRect().top-panel.getBoundingClientRect().top;
+				if (offset+active.clientHeight>panel.clientHeight) panel.scrollTop=offset-panel.clientHeight/2;
+			}
+		}
+	});
 	function update() {
 		if (!tree.hidden && input.value.trim()) panel.style.setProperty('--tree-height',panel.getBoundingClientRect().height+'px');
 		results.replaceChildren();
@@ -246,7 +330,176 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 	});
 }
 
-export function readerScript(notes: Snapshot['notes'], downloads: [string, string[]][] = [], backlinks: Snapshot['backlinks'] = new Map()) {
-	const data = JSON.stringify(makeIndex(notes)).replaceAll('<', '\\u003c');
-	return '(' + reader.toString() + ')(' + data + ',' + lookup.toString() + ',' + JSON.stringify(downloads) + ',' + JSON.stringify(graphEdges(notes, backlinks)) + ',' + mountGraph.toString() + ');';
+export function readerScript(notes: Snapshot['notes'], downloads: [string, string[]][] = [], backlinks: Snapshot['backlinks'] = new Map(), attachments: readonly string[] = []) {
+	const aliases=notes.map(note=>{
+		const fm=note.metadata?.frontmatter;
+		return [fm?.aliases,fm?.alias].flatMap((value:unknown):unknown[]=>Array.isArray(value)?value:[value]).filter((v):v is string=>typeof v==='string');
+	});
+	const data = JSON.stringify(makeIndex(notes,attachments)).replaceAll('<', '\\u003c');
+	return '(' + reader.toString() + ')(' + data + ',' + lookup.toString() + ',' + JSON.stringify(downloads) + ',' + JSON.stringify(graphEdges(notes, backlinks)) + ',' + mountGraph.toString() + ',' + notes.length + ',' + mountPagePanel.toString() + ',' + JSON.stringify(aliases).replaceAll('<','\\u003c') + ');';
+}
+
+// Serialized into reader.js. Keep all browser helpers local.
+function mountPagePanel(names:string[],urls:string[],aliases:string[][]) {
+	const noteCount=aliases.length;
+	const panel=document.getElementById('page-panel');
+	const main=document.querySelector('main');
+	if (!panel || !main) return;
+	const root=document.querySelector<HTMLAnchorElement>('header a')!.href;
+	const contents=panel.querySelector<HTMLButtonElement>('#page-contents')!;
+	const links=panel.querySelector<HTMLButtonElement>('#page-links')!;
+	const input=panel.querySelector<HTMLInputElement>('#page-filter')!;
+		const tabs=document.createElement('div');
+	tabs.className='page-tabs';
+	tabs.append(contents,links);
+	const wide=window.matchMedia('(min-width:62.01rem)');
+	const placeTabs=()=>{
+		if (wide.matches) document.querySelector('header')!.append(tabs);
+		else input.before(tabs);
+	};
+	placeTabs();
+	wide.addEventListener('change',placeTabs);
+	const results=panel.querySelector<HTMLElement>('#page-results')!;
+	const headings=Array.from(main.querySelectorAll<HTMLElement>('h1,h2,h3,h4,h5,h6')).filter(h=>h!==main.firstElementChild && !h.closest('footer,.wiki-backlinks'));
+	const collapsed=new Set<HTMLElement>();
+	let mode=false;
+	let active:HTMLElement|undefined;
+	const buttons=new Map<HTMLElement,HTMLButtonElement>();
+	function track() {
+		if (mode || !main) return;
+		const framed=getComputedStyle(main).overflowY==='auto';
+		const edge=framed ? main.getBoundingClientRect().top+main.clientTop+24 : document.querySelector('header')!.getBoundingClientRect().bottom+24;
+		let current:HTMLElement|undefined;
+		for (const h of headings) {
+			if (h.getBoundingClientRect().top>edge) break;
+			current=h;
+		}
+		if (framed ? main.scrollTop>0 && main.scrollTop+main.clientHeight>=main.scrollHeight-2 : window.scrollY>0 && window.scrollY+innerHeight>=document.documentElement.scrollHeight-2) current=headings[headings.length-1];
+		if (active) buttons.get(active)?.removeAttribute('aria-current');
+		active=current;
+		if (current) buttons.get(current)?.setAttribute('aria-current','location');
+	}
+	const outgoing=new Map<string,string>();
+	const assets=new Map<string,{url:string;label:string}>();
+	for (const [i,path] of names.entries()) {
+		if (i<noteCount) continue;
+		const url=new URL(urls[i]!,root).href;
+		assets.set(new URL('assets/'+urls[i]!.slice('file-pages/'.length,-5),root).href,{url,label:path});
+	}
+	for (const a of Array.from(main.querySelectorAll<HTMLAnchorElement>('a[href]'))) {
+		if (a.closest('footer,.wiki-backlinks')) continue;
+		const href=a.href;
+		const asset=assets.get(href);
+		const url=asset?.url ?? href;
+		if (!outgoing.has(url)) outgoing.set(url,asset?.label || a.textContent?.trim() || href);
+	}
+	for (const img of Array.from(main.querySelectorAll('img'))) {
+		const asset=assets.get(img.src);
+		if (asset) outgoing.set(asset.url,asset.label);
+	}
+	let mentions:Map<string,string>|undefined;
+	function findMentions() {
+		const copy=main!.cloneNode(true) as HTMLElement;
+		copy.querySelectorAll('a,code,pre,script,style,button,footer,.wiki-backlinks,h1:first-child').forEach(el=>el.replaceWith(' '));
+		copy.querySelectorAll('p,li,br,div,td,h2,h3,h4,h5,h6').forEach(el=>el.after(' '));
+		const prose=(copy.textContent??'').normalize().toLowerCase();
+		const found=new Map<string,string>();
+		const word=/[\p{L}\p{N}_]/u;
+		for (const [id,path] of names.entries()) {
+			if (id>=noteCount || path===panel!.dataset.note) continue;
+			const matches=[path.split('/').pop()!,...(aliases[id]??[])].some(value=>{
+				const term=value.trim().normalize().toLowerCase();
+				if (!term) return false;
+				let pos=prose.indexOf(term);
+				while (pos>=0) {
+					if (!word.test(prose[pos-1]??'') && !word.test(prose[pos+term.length]??'')) return true;
+					pos=prose.indexOf(term,pos+1);
+				}
+				return false;
+			});
+			if (matches) found.set(new URL(urls[id]!,root).href,path);
+		}
+		return found;
+	}
+	function paint() {
+		buttons.clear();
+		results.replaceChildren();
+		contents.setAttribute('aria-pressed',String(!mode));
+		links.setAttribute('aria-pressed',String(mode));
+		const q=input.value.trim().toLowerCase();
+		if (mode) {
+			mentions??=findMentions();
+			for (const [title,group] of [['Links',outgoing],['Unlinked mentions',mentions]] as const) {
+				const matches=[...group].filter(([,label])=>label.toLowerCase().includes(q));
+				const heading=document.createElement('strong');
+				heading.textContent=title+' ('+matches.length+')';
+				results.append(heading);
+				for (const [href,label] of matches) {
+					const a=document.createElement('a');
+					a.href=href;
+					a.textContent=label;
+					results.append(a);
+				}
+			}
+			return;
+		}
+		const stack:HTMLElement[]=[];
+		const visible=new Set<HTMLElement>();
+		const parents=new Map<HTMLElement,HTMLElement>();
+		const branches=new Set<HTMLElement>();
+		for (const h of headings) {
+			while (stack.length && stack[stack.length-1]!.tagName>=h.tagName) stack.pop();
+			const parent=stack[stack.length-1];
+			if (parent) {
+				parents.set(h,parent);
+				branches.add(parent);
+			}
+			stack.push(h);
+			if ((h.textContent??'').toLowerCase().includes(q)) stack.forEach(item=>visible.add(item));
+		}
+		const hidden=new Set<HTMLElement>();
+		for (const h of visible) {
+			const parent=parents.get(h);
+			if (!q && parent && (hidden.has(parent) || collapsed.has(parent))) {
+				hidden.add(h);
+				continue;
+			}
+			const row=document.createElement('div');
+			row.className='outline-row';
+			row.style.paddingInlineStart=(Number(h.tagName[1])-1)*.75+'rem';
+			if (!q && branches.has(h)) {
+				const toggle=document.createElement('button');
+				toggle.className='outline-toggle';
+				toggle.textContent=collapsed.has(h)?'▸':'▾';
+				toggle.setAttribute('aria-label','Toggle '+h.textContent);
+				toggle.setAttribute('aria-expanded',String(!collapsed.has(h)));
+				toggle.onclick=()=>{
+					if (collapsed.has(h)) collapsed.delete(h); else collapsed.add(h);
+					paint();
+					buttons.get(h)?.parentElement?.querySelector('button')?.focus({preventScroll:true});
+				};
+				row.append(toggle);
+			}
+			const button=document.createElement('button');
+			button.textContent=h.textContent;
+			button.onclick=()=>h.scrollIntoView({block:'start'});
+			buttons.set(h,button);
+			row.append(button);
+			results.append(row);
+		}
+		if (!visible.size) results.textContent=q?'No matching headings':'No headings on this page';
+		track();
+	}
+	contents.onclick=()=>{mode=false;paint();};
+	links.onclick=()=>{mode=true;paint();};
+	input.oninput=paint;
+	let pending=false;
+	const onScroll=()=>{
+		if (pending || mode) return;
+		pending=true;
+		requestAnimationFrame(()=>{pending=false;track();});
+	};
+	main.addEventListener('scroll',onScroll,{passive:true});
+	window.addEventListener('scroll',onScroll,{passive:true});
+	paint();
 }

@@ -98,7 +98,7 @@ test('ZIP preserves unlinked media, PDF links, compressed and standalone drawing
 	assert.match(get('pages/Home.html'), /Example &lt;iframe&gt; <strong>bold<\/strong>/);
 	assert.match(get('Files.html'), /Photo%20%231.jpg/);
 	assert.doesNotMatch(get('reader.js'), /compressed-json/);
-	assert.ok(!entries['assets/notes.tmp']);
+	assert.ok(entries['assets/notes.tmp']); assert.ok(entries['file-pages/notes.tmp.html']);
 	assert.deepEqual(await contents(vault),before);
 });
 
@@ -210,11 +210,12 @@ test('drawing uses requested PDF page below annotation',async t=>{
 	const target=join(root,'Saved.zip');
 	await exportZip(vault,target,graph,'Saved','',undefined,rich);
 	const zip=unzipSync(await readFile(target));
-	assert.deepEqual(requested,[2]);
+	assert.deepEqual(requested,[2,undefined]);
+	assert.match(Buffer.from(zip['file-pages/scan.pdf.html']).toString(), /pdf\/1\/1.jpg/);
 	assert.match(Buffer.from(zip['drawings/Plan.excalidraw.md.svg']).toString(),/data:image\/jpeg;base64,AQID[\s\S]*<rect/);
 });
 
-test('disk scan skips config, hidden folders and non-media',async t=>{
+test('disk scan skips config and hidden folders while including standalone files',async t=>{
 	const {vault}=await fixture(t);
 	const {mkdir}=await import('node:fs/promises');
 	const {diskMedia}=await import('../src/media.ts');
@@ -224,7 +225,7 @@ test('disk scan skips config, hidden folders and non-media',async t=>{
 	}
 	await writeFile(join(vault,'Drop','never.exe'),'mock');
 	const files=await diskMedia(vault,'prefs',new AbortController().signal);
-	assert.deepEqual(files.filter(path=>/test.PDF|never.exe/.test(path)),['Drop/test.PDF']);
+	assert.deepEqual(files.filter(path=>/test.PDF|never.exe/.test(path)).sort(),['Drop/never.exe','Drop/test.PDF']);
 });
 
 test('blank PDF retries are bounded and preserve page count',async t=>{
@@ -418,9 +419,9 @@ test('drawing background lookup refuses ambiguous basename without metadata',asy
 		yield {width:10,height:10,bytes:Uint8Array.of(1)};
 	}};
 	await exportZip(vault,join(root,'ambiguous.zip'),graph,'Test','',undefined,rich);
-	assert.deepEqual(requested,[]);
+	assert.deepEqual(requested.map(([,page])=>page),[undefined,undefined]);
 	assert.match(rich.drawingWarnings.join(' '),/Unresolved PDF layer/);
 	graph.notes[0].references=[{link:'map.pdf#page=2',target:'West/map.pdf',embedded:false}];
 	await exportZip(vault,join(root,'resolved.zip'),graph,'Test','',undefined,rich);
-	assert.deepEqual(requested,[[join(vault,'West','map.pdf'),2]]);
+	assert.deepEqual(requested.filter(([,page])=>page!==undefined),[[join(vault,'West','map.pdf'),2]]);
 });

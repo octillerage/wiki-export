@@ -118,14 +118,7 @@ export function mountViewer() {
 			openImage(a.href,a.textContent||'Image');
 		};
 	}
-	const nav=document.querySelector('.layout > nav');
-	const home=document.querySelector<HTMLAnchorElement>('header a');
-	if(nav&&home){
-		const files=document.createElement('a');
-		files.href=new URL('Files.html',home.href).href;
-		files.textContent='Browse files';
-		nav.prepend(files);
-	}
+
 }
 export const viewerStyle = `
 main img[role=button]{cursor:zoom-in}

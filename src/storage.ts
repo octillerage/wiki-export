@@ -12,7 +12,7 @@ export class StorageReport {
 	private rows=new Map<string,{original:number;extra:number}>();
 
 	record(entry:string,source:string, bytes:number, extra:boolean) {
-		const category=entry.startsWith('downloads/')?'Offline download copies':entry.startsWith('assets/')?'Attachments':entry.startsWith('pdf/')?'PDF previews':entry.startsWith('pages/')?'Note pages':/^(sources|drawings)\//.test(entry)?'Drawings':'Reader and index';
+		const category=entry.startsWith('downloads/')?'Offline download copies':entry.startsWith('assets/')?'Attachments':entry.startsWith('pdf/')?'PDF previews':entry.startsWith('file-pages/')?'File pages':entry.startsWith('pages/')?'Note pages':/^(sources|drawings)\//.test(entry)?'Drawings':'Reader and index';
 		this.groups.set(category,(this.groups.get(category)??0)+bytes);
 		this.total+=bytes;
 		if (!source) return;

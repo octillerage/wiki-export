@@ -6,18 +6,7 @@
 
 **Turn an Obsidian vault into a searchable wiki that opens offline.** Send one ZIP. Your reader extracts it and opens **Open Wiki.html** in a browser. They can follow links, preview PDFs and explore the graph without installing Obsidian or running a server.
 
-**Windows desktop** · **Obsidian 1.14.4+** · **[v0.3.14](https://github.com/octillerage/wiki-export/releases/tag/0.3.14)**
-
-## What’s new in 0.3.14
-
-- **Sticky navigation.** Quick search, Search notes and Graph stay within reach on long notes. Toolbar buttons sit together on the left. Closing Graph keeps your reading position.
-- **Tables.** Headers stay on one line. Wide tables scroll horizontally, and print layouts wrap text to fit the page.
-- **Scanned PDFs.** Blank previews get a second rendering pass with different image decoding settings and a higher image limit. The completion window groups blank page numbers by file and flags missing previews. The original PDFs remain available.
-- **Excalidraw.** The fallback renderer can use referenced PDF pages behind annotations. It handles cropped and mirrored images, corrects rotated bounds and skips saved previews older than a resolved background PDF.
-- **Files copied into the vault.** Turn on **Include unindexed media** in **Settings → Wiki Export** before using the export button there to scan for additional images, PDFs and drawings. This option is off by default and can include files ignored by Obsidian. Review the export before sharing.
-- **Windows.** Standalone network paths beginning with two backslashes have a **Copy path** button. Copying does not open the share. Locked ZIP destinations now show recovery steps.
-
-[Release notes and compatibility](https://github.com/octillerage/wiki-export/releases/tag/0.3.14) · [Install](#install) · [Export a wiki](#export-a-wiki) · [Explore the graph](#explore-the-graph) · [Supported themes](#supported-themes) · [Build from source](#build-from-source)
+**Windows desktop** · **Obsidian 1.14.4+** · **[v0.4.15](https://github.com/octillerage/wiki-export/releases/tag/0.4.15)**
 
 ## Install
 
@@ -27,15 +16,19 @@
 
 ## Export a wiki
 
-### 1. Choose a homepage
+### 1. Choose a homepage and appearance
 
-Open **Settings → Wiki Export**. Keep the detected homepage or type a note name to choose another. Click **Export Wiki** and save the ZIP outside your vault on a local Windows drive that supports hard links.
+Open **Settings → Wiki Export**. Keep the detected homepage or type a note name to choose another. The plugin remembers your homepage for this vault.
+
+Keep **Current vault** to follow your theme, or choose **Wiki Light** or **Wiki Dark** for a consistent appearance. **Preview** shows a sample without exporting. Presets reset when you reload the plugin.
+
+Click **Export Wiki** and save the ZIP outside your vault on a local Windows drive that supports hard links.
 
 ![Illustration of Wiki Export settings with the Homepage field and Export Wiki button](docs/settings.png)
 
 ### 2. Follow the export
 
-The progress window shows how many files are packed, the estimated ZIP size and the time remaining. You can cancel while it packs. When it finishes, review any unresolved links and click **Show in folder** to find the ZIP.
+The progress window shows how many files are packed, the estimated ZIP size and the time remaining. Large exports start automatically. Click **Cancel export** or **×** to stop packing. Clicking outside leaves the window open. When it finishes, review any unresolved links and click **Show in folder** to find the ZIP.
 
 ![Example of the packing dialog showing file count, estimated size, time remaining and Cancel export](docs/packing.png)
 
@@ -46,9 +39,13 @@ The progress window shows how many files are packed, the estimated ZIP size and 
 Extract the entire ZIP into a new folder and open **Open Wiki.html**. To share the wiki, send the ZIP and ask your reader to extract it before opening the homepage.
 
 > [!IMPORTANT]
-> **Review the export before sharing.** The homepage only sets the starting page. Other notes, unlinked images, PDFs, original drawings and linked attachments can be included. **About this wiki** also lists installed plugins, versions and selected settings. For a limited audience, export from a separate vault containing only material you want to share.
+> **Review the export before sharing.** The homepage only sets the starting page. Other notes and standalone files, including documents ignored by Obsidian, can be included. **About this wiki** also lists installed plugins, versions and selected settings. For a limited audience, export from a separate vault containing only material you want to share.
 
-## Default wiki view
+## See what’s new in 0.4.15
+
+[Full release notes](https://github.com/octillerage/wiki-export/releases/tag/0.4.15) · [Search](#advanced-search) · [Graph](#explore-the-graph) · [Supported themes](#supported-themes)
+
+### Wiki Light and Wiki Dark
 
 Explore the same fictional Coastal Atlas vault in light and dark. Click any preview to enlarge it.
 
@@ -56,9 +53,19 @@ Explore the same fictional Coastal Atlas vault in light and dark. Click any prev
 | --- | --- |
 | [![Coastal field guide with folder navigation, links and a checklist in light mode](docs/base-reader.png)](docs/base-reader.png) | [![Coastal field guide with folder navigation, links and a checklist in dark mode](docs/dark-reader.png)](docs/dark-reader.png) |
 
-### Search notes
+### Contents and links
 
-Use quick search in the top bar for instant matches. Open **Search notes** for longer previews and filters by folder or tag.
+Use **Contents** to jump to a heading. Switch to **Links** to follow a reference or spot a note mentioned by name without a link. **Search this page** filters the selected list. On desktop, the note scrolls independently of both sidebars.
+
+[![Coastal Atlas in Wiki Dark with the Links panel showing six links and two unlinked mentions](docs/dark-links.png)](docs/dark-links.png)
+
+### Files without a note
+
+Open a PDF, picture, or video straight from the sidebar. File badges identify the format. PDFs scroll inside their preview, images support zoom and pan, and media playback depends on the browser and codec. Open **Files** at the bottom to see which files notes reference and which stand alone.
+
+### Advanced search
+
+Use quick search in the top bar for instant matches. Open **Advanced search** for longer previews and filters by folder or tag.
 
 | Light | Dark |
 | --- | --- |
@@ -66,7 +73,7 @@ Use quick search in the top bar for instant matches. Open **Search notes** for l
 
 ## Explore the graph
 
-In the exported wiki, click **Graph** next to the vault name. It’s built in, so readers don’t need a separate plugin.
+In the exported wiki, click **Graph** next to Home. It’s built in, so readers don’t need a separate plugin.
 
 Larger dots have more connections. Select a note in the list or click a dot, then choose **Show links** to see its immediate neighbors. Click the selected dot to open the note. **Show all** restores your previous search.
 
@@ -80,6 +87,8 @@ Larger dots have more connections. Select a note in the list or click a dot, the
 - **Search** — Find a title in the top bar or open full search for previews, folders and tags.
 - **Rich notes** — Read callouts, checklists and equations alongside images, drawings and PDFs.
 - **Appearance** — Keep sampled colors and typography. Theme details and dynamic plugin views can differ from Obsidian.
+
+Wiki Export automatically requests supported Templater cover photos from images.unsplash.com during export. If offline, the export continues. **Skipped online images** lists unavailable covers and their original links when needed.
 
 Open **About this wiki** to see note and attachment counts, theme and color scheme. Expand **Storage and largest files** to see how much space previews and offline downloads use.
 

@@ -1,3 +1,4 @@
+import { focusExplorer } from './focus-explorer.ts';
 import { Modal, type App } from 'obsidian';
 import type { PackingUpdate } from './progress.ts';
 
@@ -22,6 +23,8 @@ export class ExportDialog extends Modal {
 	private started = 0;
 	private last = 0;
 	private done = false;
+	private readonly closeButton:HTMLElement|null;
+	private largeNotice?: HTMLElement;
 
 	constructor(app:App, private control:AbortController) {
 		super(app);
@@ -29,7 +32,18 @@ export class ExportDialog extends Modal {
 		this.modalEl.addClass('wiki-export-progress');
 		this.task.setText('Reading notes…');
 		this.cancel.onclick=()=>this.stop();
-		this.scope.register([], 'Escape',()=>{ if (this.done) this.close(); else this.stop(); return false; });
+		this.scope.register([], 'Escape',()=>false);
+		// Obsidian 1.16 uses a header button. Older releases use modal-close-button.
+		const closeButton=this.modalEl.querySelector<HTMLElement>(
+			':scope > .modal-header-button:not(.mod-start):not(.mod-cta), :scope > .modal-close-button'
+		);
+		closeButton?.setAttribute('aria-label','Cancel export');
+		closeButton?.addEventListener('click',event=>{
+			event.stopImmediatePropagation();
+			if (this.done) this.dismiss();
+			else this.stop();
+		},true);
+		this.closeButton=closeButton;
 	}
 
 	private metric(label:string) {
@@ -39,24 +53,34 @@ export class ExportDialog extends Modal {
 	}
 
 	private stop() {
-		if (this.done) return;
+		if (this.done || this.control.signal.aborted) return;
 		this.cancel.disabled=true;
 		this.task.setText('Cancelling…');
 		this.detail.setText('Cleaning up temporary files');
 		this.control.abort();
 	}
 
-	onClose() { this.stop(); }
+	// Obsidian requests close on backdrop clicks. Only explicit controls dismiss results.
+	override close() {
+		this.modalEl.focus({preventScroll:true});
+	}
+
+	private dismiss() {
+		if (this.done) super.close();
+	}
+
 	private finish(title:string) {
 		this.done=true;
+		this.closeButton?.setAttribute('aria-label','Close');
+		this.largeNotice?.remove();
 		this.setTitle(title);
 		this.actions.empty();
 		const close=this.actions.createEl('button',{text:'Close'});
-		close.onclick=()=>this.close();
+		close.onclick=()=>this.dismiss();
 		close.focus();
 	}
 
-	complete(result:{target:string;count:number;drawingWarnings?:string[];warnings:{sourcePath:string;link:string}[]},bytes?:number) {
+	complete(result:{target:string;skipped?:number;count:number;drawingWarnings?:string[];warnings:{sourcePath:string;link:string}[]},bytes?:number) {
 		this.finish('Export complete');
 		this.percent.setText('100%');
 		this.bar.value=100;
@@ -69,6 +93,7 @@ export class ExportDialog extends Modal {
 		this.metric('Unresolved links').setText(result.warnings.length.toLocaleString());
 		const info=this.contentEl.createDiv({cls:'we-info'});
 		this.actions.before(info);
+		if (result.skipped) info.createEl('p',{text:result.skipped+' online image'+(result.skipped===1?'':'s')+' skipped. See About this wiki for details.'});
 		if (result.drawingWarnings?.length) {
 			const report=info.createEl('details');
 			report.createEl('summary',{text:'Review file previews ('+result.drawingWarnings.length+')'});
@@ -95,16 +120,10 @@ export class ExportDialog extends Modal {
 				};
 				const shell=electron.shell??electron.remote?.shell;
 				if (!shell) throw new Error();
-				// Let Explorer take focus while keeping the completed export dialog available.
-				const host=this.modalEl.ownerDocument.defaultView;
-				try {
-					const current=electron.remote?.getCurrentWindow?.();
-					if (current) current.blur();
-					else host?.blur();
-				} catch {
-					host?.blur();
-				}
 				shell.showItemInFolder(result.target);
+				focusExplorer(result.target,()=>{
+					if (this.modalEl.isConnected) info.createDiv({text:'Windows did not confirm focus. The ZIP is in '+result.target});
+				});
 			} catch {
 				info.createDiv({text:'Could not open File Explorer. Copy the path above to locate your ZIP.'});
 				reveal.disabled=true;
@@ -124,6 +143,12 @@ export class ExportDialog extends Modal {
 
 	reading(file:string) {
 		this.detail.setText(file);
+	}
+
+	showLargeExport(total:number) {
+		const info=this.contentEl.createDiv({cls:'we-info',text:'Large export · '+formatSize(total)+' of source files. Packing may take longer.'});
+		this.actions.before(info);
+		this.largeNotice=info;
 	}
 
 	prepare(notes:number, attachments:number, estimate:number) {

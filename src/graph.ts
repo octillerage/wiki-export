@@ -41,7 +41,7 @@ export function mountGraph(names: string[], urls: string[], edges: Edge[], root:
 	panel.className = 'wiki-graph';
 	panel.hidden = true;
 	panel.setAttribute('aria-label','Graph view');
-	const trigger = button(header,'Graph',()=>panel.hidden ? show() : close());
+	const trigger = button(header.querySelector('.wiki-actions') ?? header,'Graph',()=>panel.hidden ? show() : close());
 	trigger.setAttribute('aria-controls',panel.id);
 	trigger.setAttribute('aria-expanded','false');
 	const toolbar = add(panel,'div');

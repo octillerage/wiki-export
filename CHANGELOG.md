@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.15
+
+**[Download wiki-export.zip](https://github.com/octillerage/wiki-export/releases/download/0.4.15/wiki-export.zip)** · [Install and export](https://github.com/octillerage/wiki-export#install)
+
+### What changed since 0.3.14
+
+- Choose **Current vault**, **Wiki Light**, or **Wiki Dark**. Preview a sample before exporting. Presets leave your Obsidian theme unchanged.
+- Jump to headings with **Contents** and explore outgoing links and unlinked mentions with **Links**. Filter either list with **Search this page**.
+- Browse standalone files alongside notes. Search filenames, open scrollable PDFs, zoom into pictures and play compatible audio or video offline. **Files** separates referenced and standalone items.
+- Scroll the note and sidebars independently on desktop. Opening a note preserves its position in the list. Tables, lists, headings, callouts and colored text more closely follow Obsidian.
+- Export starts without an extra large-file prompt. Follow progress, cancel with **Cancel export** or **×**, and review unresolved links and skipped covers when it finishes. Outside clicks leave the dialog open.
+- Supported Templater covers are downloaded from images.unsplash.com during export. Unavailable covers are skipped and listed in **About this wiki**.
+
+**Review before sharing.** The ZIP can include unlinked files and selected vault and plugin settings. Re-export to update an existing wiki. Readers should extract the entire ZIP and open **Open Wiki.html**.
+
 ## 0.3.14
 
 ### What changed
@@ -15,4 +30,65 @@
 
 Keep Excalidraw enabled when exporting complex drawings. Some embedded backgrounds may still need the original file. PDFs larger than 128 MiB are included without generated page previews. For shared vaults, save the ZIP on a local drive.
 
-[Earlier releases](https://github.com/octillerage/wiki-export/releases)
+## 0.3.13 · Test build
+
+- Support shared Windows vaults with local ZIP destinations and honor confirmed ZIP replacement while checking for destination changes.
+- Handle attachment-only vaults and add full-screen image zoom and pan.
+- Render drawings with Excalidraw when available and flag fallback previews.
+
+## 0.3.11 · Windows beta
+
+- Track export progress and estimates, cancel packing, review unresolved links and locate the saved ZIP.
+- Explore the updated About page with file sizes, storage categories, reader shortcuts and the active color scheme.
+
+## 0.3.3 · Private test build
+
+Show the plugin version in export settings. Scale graph dots by connection count, isolate direct links and align counts to the right. Keep the footer at the bottom of short notes and after long content. Display unique sampled swatches with hex values.
+
+## 0.3.2 · Private test build
+
+Select notes from the graph sidebar and open them from the canvas. Clear removes the highlight. Selected dots keep their size and titles stay in front. Grouped controls, compact search and stronger dashed links.
+
+## 0.3.1 · Private test build
+
+Open the whole graph from any page with a persistent left note list, top Fit control, thinner dashed links and more top padding. Search filters both notes and nodes. Hovered and focused titles appear above the graph.
+
+## 0.3.0 · Private test build
+
+Open Graph on a note to explore incoming and outgoing links, or open it from the homepage for the whole vault. Use the sidebar for quick matches and the full search page for previews and folder or tag filters. About includes selected settings and plugin details. Review it before sharing an export. Dark Retroma has dedicated styling. Other themes use the general appearance capture.
+
+## 0.2.1 · Private tester preview
+
+- Prefill the homepage and remember optional overrides per vault. Enlarge the vault title and move attribution to About with the export timestamp.
+
+## 0.2.0 · Private build
+
+- Show the vault name as the home link, resolve home automatically and move files and export details to footer links.
+- Load sidebar notes in batches, preserve useful read-only properties and hide recognizable editor clutter.
+- Render supported linked-note Dataview date tables from the offline snapshot.
+
+## 0.1.0 · Private build
+
+### Added
+
+- ZIP64 streaming, multipart download data and reproducible release tests. Private Windows build verified on Obsidian 1.14.4 with Edge and Firefox.
+
+- Wave 6 adds read-only tasks, callouts, tags, highlighted code, note embeds, equations, diagrams, themed textures, Excalidraw previews, scrollable PDFs and original media downloads.
+
+- Wave 5 verified native Save As from settings and the command palette. Added regression coverage for cancellation, abrupt interruption and retry.
+
+- ZIP preview with a single settings action, native Save As integration, shared offline navigation, ranked search, keyboard suggestions and computed reading styles.
+
+- Windows desktop export command with source containment checks, staged re-export, inventory validation and recovery on publication failure.
+
+- Desktop plugin skeleton with a locked TypeScript toolchain, production bundling and automated checks.
+- Synthetic vault covering nested notes, duplicate names, links, attachments and rich content.
+- Offline development workflow with a single assignment, worker report and manual review per task.
+- Acceptance criteria for portable exports, clean re-export and a 5,000-note benchmark.
+- Added validated note and attachment paths, indexed collision detection and relative URLs with per-segment encoding. Wave 1 covers paths only. Export is still in development.
+- Added read-only vault file discovery with separate lists for Markdown notes and attachment candidates.
+- Added read-only Markdown retrieval and independent snapshots of Obsidian metadata, including nested links.
+- Resolve individual internal links and attachments using the source note path, including same-note fragments.
+- Collect internal references and missing targets while excluding external links and embeds. Verified the integrated read-only snapshot, referenced attachments and deduplicated backlinks in Obsidian 1.14.4.
+- Render offline index and article documents with local styles, collapsible folders, backlinks, Markdown tables, code, heading links and referenced media. Raw HTML is escaped and unplanned destinations remain inert.
+- Reject non-absolute Windows export paths, destination drive roots and lexical overlap with the vault in either direction.

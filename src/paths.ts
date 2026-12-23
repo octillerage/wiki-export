@@ -104,3 +104,8 @@ export function planPaths(sources: readonly string[]): Map<string, string> {
 
 	return plan;
 }
+
+export function attachmentPage(asset: string) {
+	outputPath(asset);
+	return 'file-pages/' + asset + '.html';
+}

@@ -12,7 +12,7 @@ export async function diskMedia(root:string, config:string, signal:AbortSignal) 
 			const path=folder+item.name;
 			if (item.name.startsWith('.') || item.isSymbolicLink() || path.toLowerCase()===config.toLowerCase()) continue;
 			if (item.isDirectory()) pending.push(path+'/');
-			else if (item.isFile() && /\.(?:png|jpe?g|gif|webp|avif|bmp|pdf|excalidraw)$/i.test(item.name)) media.push(path);
+			else if (item.isFile() && !item.name.toLowerCase().endsWith('.md')) media.push(path);
 		}
 	}
 	return media;

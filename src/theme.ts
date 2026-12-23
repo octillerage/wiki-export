@@ -31,7 +31,7 @@ export function captureTheme(doc: Document, images: ReadonlyMap<string, string> 
 	const item = nav.createDiv('nav-file-title');
 	const input = probe.createEl('input', { type: 'search' });
 	const samples: [string, HTMLElement][] = [
-		['body, main', content], ['header, .layout > nav', nav], ['nav a, summary', item],
+		['body, main', content], ['header, .layout > nav, .layout > #page-panel', nav], ['nav a, summary', item],
 		['header input, nav input, nav button', input], ['main a', article.createEl('a', { cls: 'internal-link' })],
 		['.callout', article.createDiv('callout')], ['.tag', article.createEl('a', { cls: 'tag' })],
 	];

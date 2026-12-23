@@ -44,7 +44,7 @@ test('home uses the correct relative links, keeps the file catalog off-page and 
 	assert.match(about,/>View Wiki Export on GitHub<\/a>/);
 	assert.doesNotMatch(about,/Offline wiki|↗/);
 	assert.ok(about.includes('href="https://github.com/octillerage/wiki-export" target="_blank" rel="noopener noreferrer"'));
-	assert.ok(about.indexOf('Search notes') < about.indexOf('Core plugins'));
+	assert.ok(about.includes('Advanced search') && about.indexOf('Advanced search') < about.indexOf('Core plugins'));
 	assert.ok(about.includes('<details class="wa-panel">'));
 	assert.ok(about.includes('<time datetime="2026-06-05T12:34:56.000Z">' + info.exportedLocal + '</time>'));
 	assert.match(info.exportedLocal,/GMT/);

@@ -13,7 +13,7 @@ test('an extracted wiki resolves Unicode, spaces and reserved URL characters bel
 	await exportZip(vault, path, graph, 'Portable');
 	const zip = unzipSync(await readFile(path));
 	const names = Object.keys(zip);
-	assert.equal(names.filter(name => name.endsWith('.html')).length, graph.notes.length + 4);
+	assert.equal(names.filter(name => name.endsWith('.html')).length, graph.notes.length + graph.attachments.length + 4);
 	for (const name of ['About.html', 'Files.html', 'Open Wiki.html', 'reader.js', 'search.js', 'Search.html', 'wiki.css', ...graph.outputs.values()]) {
 		assert.ok(zip[name], name);
 	}

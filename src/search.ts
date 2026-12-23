@@ -1,10 +1,10 @@
 import { articleBody } from './content.ts';
-import { outputPath, relativeHref } from './paths.ts';
+import { attachmentPage, outputPath, relativeHref } from './paths.ts';
 import type { Snapshot } from './markdown.ts';
 
 type Row = { title: string; folder: string; url: string; tags: string[]; body: string; aliases: string };
-export function searchRows(notes: Snapshot['notes']): Row[] {
-	return notes.map(note => {
+export function searchRows(notes: Snapshot['notes'], attachments: readonly string[] = []): Row[] {
+	const rows: Row[] = notes.map(note => {
 		const path = note.path.slice(0,-3);
 		const slash = path.lastIndexOf('/');
 		const fm = note.metadata?.frontmatter;
@@ -36,6 +36,11 @@ export function searchRows(notes: Snapshot['notes']): Row[] {
 		return {title,folder:slash<0?'':path.slice(0,slash),url:relativeHref('Search.html',outputPath(note.path)),
 			tags:[...tags].sort(),body,aliases:[...values(fm?.aliases),...values(fm?.alias)].join(' ')};
 	});
+	for (const path of attachments) {
+		const slash = path.lastIndexOf('/');
+		rows.push({title:path.slice(slash+1),folder:slash<0?'':path.slice(0,slash),url:relativeHref('Search.html',attachmentPage(path)),tags:[],body:'',aliases:''});
+	}
+	return rows;
 }
 
 export const searchMarkup = '<div id="vault-search"><form role="search"><input type="search" maxlength="180" aria-label="Search notes" placeholder="Search notes, folders or #tags" autocomplete="off"><button type="submit">Search</button></form>'+
@@ -59,14 +64,14 @@ export function searchShortcut() {
 		if(here.startsWith(base)) params.set('from',here.slice(base.length));
 		search.hash=params.toString();
 		link.href=search.href;
-		link.textContent = q ? 'View all results →' : 'Search notes';
+		link.textContent = 'Advanced search';
 	};
 	update();
 	input.addEventListener('input',update);
 	input.addEventListener('keyup',update);
 	document.querySelector('.layout > nav')?.addEventListener('keyup',update);
 	document.querySelector('.layout > nav')?.addEventListener('click',update);
-	header.append(link);
+	(header.querySelector('.wiki-actions') ?? header).append(link);
 }
 
 function fullSearch(rows: Row[]) {
@@ -79,7 +84,7 @@ function fullSearch(rows: Row[]) {
 		if(returnPage) location.replace(returnPage);
 		else header.querySelector('a')?.click();
 	};
-	header.append(close);
+	header.prepend(close);
 	new ResizeObserver(()=>document.documentElement.style.setProperty('--wiki-bar',Math.ceil(header.getBoundingClientRect().height)+'px')).observe(header);
 	const field = host.querySelector('input')!;
 	const order = host.querySelector('select')!;
@@ -215,7 +220,7 @@ function fullSearch(rows: Row[]) {
 		button(filters,'Reset search',clear).className='vs-reset';
 		results.replaceChildren();
 		if (!hits.length) {
-			create(results,'h2','No matching notes');
+			create(results,'h2','No matching results');
 			create(results,'p','Try a shorter search or remove a folder or tag filter.');
 			button(results,'Clear search',clear);
 			return;
@@ -274,6 +279,6 @@ function fullSearch(rows: Row[]) {
 	field.focus({preventScroll:true});
 }
 
-export function searchScript(notes: Snapshot['notes']) {
-	return '('+fullSearch.toString()+')('+JSON.stringify(searchRows(notes)).replaceAll('<','\\u003c')+');';
+export function searchScript(notes: Snapshot['notes'], attachments: readonly string[] = []) {
+	return '('+fullSearch.toString()+')('+JSON.stringify(searchRows(notes,attachments)).replaceAll('<','\\u003c')+');';
 }

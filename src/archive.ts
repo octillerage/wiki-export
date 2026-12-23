@@ -1,3 +1,4 @@
+import { coverUrl } from './content.ts';
 import { viewerStyle, mountViewer } from './viewer.ts';
 import { StorageReport } from './storage.ts';
 import type { PackingMeter } from './progress.ts';
@@ -16,7 +17,7 @@ import { Readable } from 'node:stream';
 import { finished, pipeline } from 'node:stream/promises';
 import { assertSeparatePaths, inspectPath, resolveCandidate, sourceFile } from './destination.ts';
 import type { Snapshot, RichContent } from './markdown.ts';
-import { outputPath, relativeHref } from './paths.ts';
+import { attachmentPage, outputPath, relativeHref } from './paths.ts';
 import { readerScript } from './reader.ts';
 import { renderPages } from './render.ts';
 import { wikiCss } from './styles.ts';
@@ -120,7 +121,40 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 		if (rich && !rich.pdf && snapshot.attachments.some(path=>embedded.has(path) && /\.pdf$/i.test(path))) {
 			rich.drawingWarnings?.push('PDF renderer unavailable. Open the original PDFs to view them.');
 		}
-		const render = { ...rich, pages, diagrams: rich?.diagrams ?? new Map<string, string>(), drawings };
+		const covers=new Map<string,string>();
+		const skippedCovers=rich?.skippedCovers ?? [];
+		skippedCovers.length=0;
+		if (rich?.loadCover) {
+			const load=rich.loadCover;
+			const byUrl=new Map<string,string[]>();
+			for (const note of snapshot.notes) {
+				const url=coverUrl(note);
+				if (!url) continue;
+				const owners=byUrl.get(url)??[];
+				owners.push(note.path);
+				byUrl.set(url,owners);
+			}
+			const jobs=[...byUrl];
+
+			for (let i=0;i<jobs.length;i+=4) {
+				signal.throwIfAborted();
+				const batch=jobs.slice(i,i+4);
+				const images=await Promise.all(batch.map(([url])=>load(url,signal).catch(()=>undefined)));
+				for (const [j,[url,owners]] of batch.entries()) {
+					signal.throwIfAborted();
+					const bytes=images[j];
+					if (!bytes) { skippedCovers.push({url,owners}); continue; }
+					const path='covers/'+(i+j+1)+'.jpg';
+					await add(path,bytes,false,owners[0],true);
+					for (const owner of owners) covers.set(owner,path);
+				}
+				if (i===0 && images.every(bytes=>!bytes) && jobs.length>4) {
+					for (const [url,owners] of jobs.slice(4)) skippedCovers.push({url,owners});
+					break;
+				}
+			}
+		}
+		const render = { ...rich, covers, skippedCovers, pages, diagrams: rich?.diagrams ?? new Map<string, string>(), drawings };
 		const assets=new Map(snapshot.attachments.map(path=>[path.toLowerCase(),path]));
 		const uniqueNames=new Map<string,string|null>();
 		for (const [key,name] of assets) {
@@ -224,7 +258,7 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 			await preview(note.path, note.markdown,note.references);
 		}
 		for (const path of snapshot.attachments) {
-			if (rich?.pdf && embedded.has(path) && /\.pdf$/i.test(path)) {
+			if (rich?.pdf && /\.pdf$/i.test(path)) {
 				const file = await sourceFile(vault, path);
 				const iterator = rich.pdf(file, signal)[Symbol.asyncIterator]();
 				const list: {path: string; width: number; height: number}[] = [];
@@ -280,8 +314,10 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 		}
 		for (const asset of snapshot.attachments) {
 			const path = await sourceFile(vault, asset);
-			await add(outputPath(asset), createReadStream(path), !/\.(?:png|jpe?g|zip|mp4|webp|pdf|avif)$/i.test(asset),asset);
-			await downloadable(outputPath(asset), path,asset);
+			await add(outputPath(asset), createReadStream(path), !/\.(?:png|jpe?g|zip|mp4|m4v|mov|webm|ogv|mp3|m4a|ogg|flac|webp|pdf|avif)$/i.test(asset),asset);
+			if (needsDownloadCopy(asset,(await stat(path)).size)) {
+				await downloadable(outputPath(asset), path,asset);
+			}
 			meter?.entry(outputPath(asset),destination.bytesWritten,true);
 		}
 		for (const note of snapshot.notes) {
@@ -291,13 +327,14 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 		}
 		const extra = css.includes('--wiki-retroma:1;') ? '\n;(' + retromaReader.toString() + ')();' : '';
 		const profileScript = rich?.profile ? '\n;(' + profileReader.toString() + ')();' : '';
-		await add('reader.js', readerScript(snapshot.notes, downloads, snapshot.backlinks) + extra + profileScript + '\n;(' + searchShortcut.toString() + ')();\n;(' + mountViewer.toString() + ')();');
-		await add('search.js', searchScript(snapshot.notes));
+		await add('reader.js', readerScript(snapshot.notes, downloads, snapshot.backlinks, snapshot.attachments) + extra + profileScript + '\n;(' + searchShortcut.toString() + ')();\n;(' + mountViewer.toString() + ')();');
+		await add('search.js', searchScript(snapshot.notes,snapshot.attachments));
 		const notePaths=new Map(snapshot.notes.map(n=>[outputPath(n.path),n.path]));
+		for (const asset of snapshot.attachments) notePaths.set(attachmentPage(asset),asset);
 		let about='';
 		for (const page of renderPages(snapshot, name, nonce, render)) {
 			if (page.path==='About.html') about=page.html;
-			else await add(page.path,page.html,true,notePaths.get(page.path));
+			else await add(page.path,page.html,true,notePaths.get(page.path),page.path.startsWith('file-pages/'));
 		}
 		if (about) await add('About.html',storage.page(about));
 
@@ -368,4 +405,8 @@ export async function exportZip(vault: string, destination: string, snapshot: Sn
 		await unlink(staged).catch(() => undefined);
 		await rmdir(work).catch(() => undefined);
 	}
+}
+
+export function needsDownloadCopy(asset:string,bytes:number) {
+	return !/\.(?:mp4|m4v|mov|mkv|avi|webm|ogv|mp3|m4a|aac|ogg|oga|opus|flac|wav)$/i.test(asset) && bytes <= 100 * 1024 * 1024;
 }

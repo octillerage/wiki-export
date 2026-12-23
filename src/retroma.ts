@@ -22,7 +22,7 @@ header > a:first-child::before { content:'◇'; margin-right:8px }
 .layout > nav, .layout > main {
  background:var(--paper); border:4px ridge var(--edge); border-radius:6px;
  box-shadow:var(--glow),0 0 0 6px var(--shell),0 0 0 8px var(--rim);
- margin-block:7px; min-height:0
+ margin-block:8px; min-height:0
 }
 .layout > nav { flex:0 0 min(28%,296px); min-width:0; padding:12px 10px; top:12px; max-height:calc(100dvh - 58px) }
 .layout > main { flex:1; max-width:none; padding:18px 16px 64px; min-width:0 }
@@ -34,6 +34,15 @@ header input, .layout > nav :is(input,button), .rt-tools :is(button,input),.layo
  padding:4px 8px; text-decoration:none; cursor:pointer
 }
 header input[type=search] { cursor:text }
+@media(min-width:62.01rem) {
+ body > .layout {--rail-width:min(24%,320px);gap:clamp(20px,1.5vw,30px)}
+ body > .layout > nav,body > .layout > #page-panel {margin-block:8px;top:calc(var(--wiki-bar,5rem) + 7px);height:calc(100dvh - var(--wiki-bar,5rem) - 20px)}
+}
+body > .layout > #page-panel {background:var(--paper);border:4px ridge var(--edge);border-radius:6px;box-shadow:var(--glow),0 0 0 6px var(--shell),0 0 0 8px var(--rim)}
+#page-panel #page-filter {font:inherit;font-size:14px;padding:6px 8px;border:1px solid #746b96;background:#040822;box-shadow:inset 2px 2px #ffffff20,inset -2px -2px #5027ac}
+#page-results .outline-row button:not(.outline-toggle),#page-results a {width:fit-content;max-width:100%;margin:3px 0;padding:1px 7px;border:1px solid currentColor;border-radius:4px;font-size:14px;line-height:20px;text-decoration:none}
+#page-results .outline-row button[aria-current] {font-weight:700;background:#1c2044;box-shadow:0 0 0 3px #352579}
+
 .layout > nav :is(summary,a) { font-size:14px; line-height:20px; font-weight:400; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
 ${folders}
 .layout > nav summary {
@@ -51,6 +60,8 @@ ${folders}
  display:block; width:fit-content; max-width:calc(100% - 24px); margin:7px 0 7px 24px;
  padding:1px 7px; border:1px solid currentColor; border-radius:4px; background:transparent
 }
+.layout > nav a.file-row {display:flex;align-items:center;gap:.5rem}
+.layout > nav a.file-row small {flex:none;max-width:50%;line-height:inherit}
 .layout > nav a[aria-current] { font-weight:700; background:#1c2044; box-shadow:0 0 0 3px #352579 }
 .layout > nav :is(summary,a,button):hover,.rt-tools button:hover { background:#22264d; font-weight:700 }
 .layout :focus-visible { outline:2px solid #75dfff;outline-offset:2px }

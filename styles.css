@@ -12,3 +12,13 @@ input.wiki-export-home { width: min(22rem, 42vw); }
 .wiki-export-progress .we-info details {margin-bottom:12px;color:var(--text-normal)}
 .wiki-export-progress .we-info summary {cursor:pointer}
 .wiki-export-progress .we-info ul {max-height:20vh;overflow:auto;overflow-wrap:anywhere;user-select:text}
+
+.we-appearance-preview {width:100%;height:330px;border:1px solid var(--background-modifier-border);border-radius:8px}
+.we-appearance-preview[hidden] {display:none}
+
+.we-style-sample {margin-top:12px}
+.we-style-sample summary {cursor:pointer;font-weight:600}
+.we-style-sample pre {max-height:280px;overflow:auto;padding:14px;background:var(--background-secondary);border-radius:8px;user-select:text;white-space:pre-wrap}
+.we-style-sample code {user-select:text}
+
+button.mod-cta.we-export-button {height:auto;min-height:40px;padding:9px 22px;font-size:var(--font-ui-medium);font-weight:var(--font-semibold)}

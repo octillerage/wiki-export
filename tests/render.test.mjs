@@ -85,3 +85,14 @@ test('folder labels are escaped and an empty vault still opens', () => {
 	assert.ok(pages[2].html.includes('aria-current="page"'));
 	assert.equal([...renderPages({ notes: [] })].length, 1);
 });
+
+test('colored headings and lists, formula URLs and unresolved dates',()=>{
+	const body=article('### <font color="darkgreen">DOs</font> ✅\n\n- <font color="green">Dashboard</font>\n- =IMAGE("https://example.org/icon.png",1)\n\n### <font color="red">Don\'t</font>\n\n# [Course](https://example.org/course)\n\n[[2022-08-17]]');
+	assert.match(body,/<font color="darkgreen">DOs<\/font>/);
+	assert.match(body,/<font color="green">Dashboard<\/font>/);
+	assert.match(body,/<font color="red">Don/);
+	assert.match(body,/href="https:\/\/example.org\/icon.png"/);
+	assert.match(body,/href="https:\/\/example.org\/course" target="_blank" rel="noopener noreferrer"/);
+	assert.match(body,/<span>2022-08-17<\/span>/);
+	assert.doesNotMatch(article('<font color="red" onclick="x">Unsafe</font>'),/<font /);
+});
