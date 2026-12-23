@@ -117,11 +117,11 @@ Wiki Export samples colors and typography from your vault. The following theme a
 
 Use **Current vault** with Retroma Dark enabled in Obsidian. The exported reader keeps the color-coded folders and outlined panels. On the right, **Contents** jumps to headings and **Links** shows references and unlinked mentions.
 
-![Retroma Dark with the Contents sidebar and Search this page](docs/reader.png)
+![Retroma Dark with the Contents sidebar and Search this page](docs/retroma-reader-0415.png)
 
-[View the same page with Links selected](docs/links.png)
+[View the same page with Links selected](docs/retroma-links-0415.png)
 
-![The same graph with Retroma Dark styling](docs/graph.png)
+![The same graph with Retroma Dark styling](docs/retroma-graph-0415.png)
 
 **More themes to come.**
 
