@@ -115,9 +115,11 @@ Wiki Export samples colors and typography from your vault. The following theme a
 
 ### 1. Retroma Dark
 
-The same coastal field guide with color-coded folders, outlined panels and a dark background.
+Use **Current vault** with Retroma Dark enabled in Obsidian. The exported reader keeps the color-coded folders and outlined panels. On the right, **Contents** jumps to headings and **Links** shows references and unlinked mentions.
 
-![Coastal field guide with Retroma Dark styling](docs/reader.png)
+![Retroma Dark with the Contents sidebar and Search this page](docs/reader.png)
+
+[View the same page with Links selected](docs/links.png)
 
 ![The same graph with Retroma Dark styling](docs/graph.png)
 
