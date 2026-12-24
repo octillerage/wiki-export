@@ -1,4 +1,5 @@
-export function mountViewer() {
+import { type Part } from './templates.ts';
+export function mountViewer(part:Part) {
 	const main=document.querySelector('main');
 	if(!main) return;
 	for(const button of Array.from(main.querySelectorAll<HTMLButtonElement>('button.copy-path'))){
@@ -17,14 +18,14 @@ export function mountViewer() {
 			void navigator.clipboard.writeText(path.textContent??'').then(()=>{button.textContent='Copied';},select);
 		};
 	}
-	const dialog=document.createElement('dialog');
+	const dialog=part('dialog');
 	dialog.className='wiki-viewer';
 	dialog.setAttribute('aria-label','Image viewer');
-	const tools=document.createElement('div');
-	const title=document.createElement('strong');
-	const level=document.createElement('span');
-	const stage=document.createElement('div');
-	const picture=document.createElement('img');
+	const tools=part('div');
+	const title=part('strong');
+	const level=part('span');
+	const stage=part('div');
+	const picture=part('img');
 	stage.append(picture);
 	dialog.append(tools,stage);
 	document.body.append(dialog);
@@ -45,7 +46,7 @@ export function mountViewer() {
 		render();
 	}
 	function action(text:string,label:string,run:()=>void) {
-		const button=document.createElement('button');
+		const button=part('button');
 		button.textContent=text;
 		button.title=label;
 		button.setAttribute('aria-label',label);

@@ -13,6 +13,16 @@ function verify(bytes) {
 	assert.deepEqual(files['assets/video.mp4'],data);
 	assert.deepEqual(files['assets/diagram.png'],data);
 	assert.ok(files['downloads/0.html']);
+	for (const page of ['Open Wiki.html','Search.html','pages/Home.html','About.html']) {
+		const html=new TextDecoder().decode(files[page]);
+		assert.match(html,/<template id="wiki-parts">/);
+		assert.match(html,/<svg xmlns="http:\/\/www.w3.org\/2000\/svg">/);
+	}
+	for (const script of ['reader.js','search.js']) {
+		const js=new TextDecoder().decode(files[script]);
+		assert.match(js,/importNode/);
+		assert.doesNotMatch(js,/document\.createElement|require\(/);
+	}
 }
 test('browser ZIP preserves notes and media without a native picker',async()=>{
 	const result=await browserZip(adapter,undefined,graph,'Sample','',new AbortController().signal);

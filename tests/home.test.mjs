@@ -32,7 +32,7 @@ test('home uses the correct relative links, keeps the file catalog off-page and 
 	const home = pages.get('Open Wiki.html');
 	assert.match(home,/Welcome <a href="pages\/Docs\/Test.html"/);
 	assert.match(home,/src="assets\/image.png"/);
-	assert.doesNotMatch(home,/<h2>Files|Community plugins|<li>/);
+	assert.doesNotMatch(home.replace(/<template\b[^>]*>[\s\S]*?<\/template>/g,''),/<h2>Files|Community plugins|<li>/);
 	assert.match(pages.get('Files.html'),/assets\/image.png/);
 	const deep = pages.get('pages/Docs/Test.html');
 	assert.match(deep,/href="\.\.\/\.\.\/Open%20Wiki.html">A &amp; B<\/a><\/header>/);

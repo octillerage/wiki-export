@@ -1,3 +1,4 @@
+import { type Part } from './templates.ts';
 type Color = (key: string, fallback: string) => string;
 
 export function retromaCss(color: Color) {
@@ -101,7 +102,7 @@ body,.layout * { scrollbar-color:#504887 #030722; scrollbar-width:thin }
 }
 
 // Serialized into the offline reader. Keep this function independent of the plugin.
-export function retromaReader() {
+export function retromaReader(part:Part) {
 	// A file opened directly can have a literal plus where the exported URL uses %2B.
 	const nav = document.querySelector('.layout > nav');
 	if (nav && !nav.querySelector('[aria-current]')) {
@@ -113,9 +114,9 @@ export function retromaReader() {
 	document.querySelectorAll<HTMLElement>('.pdf-pages').forEach(panel => {
 		const bar = panel.previousElementSibling;
 		if (!bar?.matches('.media-links') || !panel.childElementCount || bar.querySelector('.rt-tools')) return;
-		const tools = document.createElement('span');
+		const tools = part('span');
 		tools.className = 'rt-tools';
-		const input = document.createElement('input');
+		const input = part('input');
 		input.type = 'number';
 		input.min = '1';
 		input.max = String(panel.childElementCount);
@@ -128,7 +129,7 @@ export function retromaReader() {
 			input.value = String(value);
 		}
 		function button(text: string, label: string, click: () => void) {
-			const el = document.createElement('button');
+			const el = part('button');
 			el.type = 'button';
 			el.title = label;
 			el.setAttribute('aria-label', label);

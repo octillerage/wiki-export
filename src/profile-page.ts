@@ -1,3 +1,4 @@
+import { type Part } from './templates.ts';
 import type { VaultProfile } from './profile-data.ts';
 import { escapeHtml } from './markdown.ts';
 
@@ -81,14 +82,14 @@ export const profileCss = `
 .vp-feedback { font-size:.9em }
 `;
 
-export function profileReader() {
+export function profileReader(part:Part) {
 	const section = document.querySelector<HTMLElement>('.vault-profile');
 	const data = document.querySelector<HTMLTemplateElement>('#vp-data');
 	const status = section?.querySelector<HTMLElement>('.vp-feedback');
 	if (!section || !data || !status) return;
 	section.querySelector('[data-save]')?.addEventListener('click', () => {
 		const blob = new Blob([data.content.textContent ?? ''], {type:'application/json'});
-		const link = document.createElement('a');
+		const link = part('a');
 		link.href = URL.createObjectURL(blob);
 		link.download = 'Vault-settings.json';
 		link.click();

@@ -1,3 +1,4 @@
+import { type Part, type ControlTag } from './templates.ts';
 import type { Snapshot } from './markdown.ts';
 
 type Edge = [number, number];
@@ -21,11 +22,11 @@ export function graphEdges(notes: Snapshot['notes'], backlinks: Snapshot['backli
 }
 
 // Serialized with the reader. Keep all runtime dependencies inside this function.
-export function mountGraph(names: string[], urls: string[], edges: Edge[], root: number, base: string) {
+export function mountGraph(names: string[], urls: string[], edges: Edge[], root: number, base: string, part:Part) {
 	const header = document.querySelector('header');
 	if (!header || document.getElementById('wiki-graph')) return;
-	const add = <K extends keyof HTMLElementTagNameMap>(parent: Element, tag: K, text = '') => {
-		const node = document.createElement(tag);
+	const add = <K extends ControlTag>(parent: Element, tag: K, text = '') => {
+		const node = part(tag);
 		node.textContent = text;
 		parent.append(node);
 		return node;
@@ -55,8 +56,7 @@ export function mountGraph(names: string[], urls: string[], edges: Edge[], root:
 	query.setAttribute('aria-label','Search wiki graph');
 	let timer = 0;
 	query.oninput = ()=>{ window.clearTimeout(timer); timer=window.setTimeout(draw,100); };
-	const ns = 'http://www.w3.org/2000/svg';
-	const svg = document.createElementNS(ns,'svg');
+	const svg = part('svg');
 	svg.setAttribute('aria-label','Linked notes');
 	panel.append(svg);
 	const bar = add(toolbar,'div');
@@ -187,7 +187,7 @@ export function mountGraph(names: string[], urls: string[], edges: Edge[], root:
 		});
 		const redraw=new Map<number,Array<()=>void>>();
 		for (const [u,v] of links) {
-			const line=document.createElementNS(ns,'line');
+			const line=part('line');
 			svg.append(line);
 			const move=()=>{
 				const a=points.get(u)!, b=points.get(v)!;
@@ -200,7 +200,7 @@ export function mountGraph(names: string[], urls: string[], edges: Edge[], root:
 				handlers.push(move);redraw.set(id,handlers);
 			}
 		}
-		const front=document.createElementNS(ns,'text');
+		const front=part('text');
 		front.setAttribute('text-anchor','middle');
 		front.setAttribute('aria-hidden','true');
 		const pinned=front.cloneNode(false) as SVGTextElement;
@@ -224,17 +224,17 @@ export function mountGraph(names: string[], urls: string[], edges: Edge[], root:
 		}
 		for (const id of ids) {
 			const point=points.get(id)!;
-			const group=document.createElementNS(ns,'g');
+			const group=part('g');
 			group.dataset.id=String(id);
 			group.setAttribute('role','link');
 			group.setAttribute('aria-label',names[id]!);
 			group.setAttribute('tabindex','0');
 
-			const title=document.createElementNS(ns,'title');
+			const title=part('title');
 			title.textContent=names[id]!+' · Click to select, click again to open';
-			const dot=document.createElementNS(ns,'circle');
+			const dot=part('circle');
 			dot.setAttribute('r',String(baseRadius*(.5+.75*Math.sqrt(adj[id]!.length/maxDegree))));
-			const label=document.createElementNS(ns,'text');
+			const label=part('text');
 			label.setAttribute('y','-17');
 			label.setAttribute('text-anchor','middle');
 			label.textContent=labels[id]!.length>27?labels[id]!.slice(0,25)+'…':labels[id]!;

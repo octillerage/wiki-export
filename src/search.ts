@@ -1,3 +1,4 @@
+import { templateScript, type Part, type ControlTag } from './templates.ts';
 import { articleBody } from './content.ts';
 import { attachmentPage, outputPath, relativeHref } from './paths.ts';
 import type { Snapshot } from './markdown.ts';
@@ -47,12 +48,12 @@ export const searchMarkup = '<div id="vault-search"><form role="search"><input t
 	'<div class="vs-options"><button type="button" aria-expanded="true" aria-controls="vs-filters">Hide filters</button><strong role="status"></strong><select aria-label="Sort results"><option value="rank">Relevance</option><option value="az">Title A–Z</option><option value="folder">Folder</option></select></div>'+
 	'<div class="vs-grid"><aside id="vs-filters" aria-label="Search filters"></aside><div class="vs-results"></div></div></div>';
 
-export function searchShortcut() {
+export function searchShortcut(part:Part) {
 	const header = document.querySelector('header');
 	const input = document.querySelector<HTMLInputElement>('header input[type=search]');
 	const home = header?.querySelector('a');
 	if (!header || !home || !input) return;
-	const link = document.createElement('a');
+	const link = part('a');
 	link.className = 'vs-link';
 	const update = () => {
 		const q = input.value.trim();
@@ -74,10 +75,10 @@ export function searchShortcut() {
 	(header.querySelector('.wiki-actions') ?? header).append(link);
 }
 
-function fullSearch(rows: Row[]) {
+function fullSearch(rows: Row[],part:Part) {
 	const host = document.getElementById('vault-search')!;
 	const header=document.querySelector('header')!;
-	const close=document.createElement('button');
+	const close=part('button');
 	close.className='vs-link';
 	close.textContent='Close search';
 	close.onclick=()=>{
@@ -95,7 +96,7 @@ function fullSearch(rows: Row[]) {
 	const grid = host.querySelector<HTMLElement>('.vs-grid')!;
 	const norm = (s: string) => s.normalize().toLowerCase();
 	const index = rows.map(row=>({row,title:norm(row.title),folder:norm(row.folder),body:norm(row.body),alias:norm(row.aliases)}));
-	const active = document.createElement('div');
+	const active = part('div');
 	active.className = 'vs-active';
 	grid.before(active);
 	const params = new URLSearchParams(location.hash.slice(1));
@@ -107,8 +108,8 @@ function fullSearch(rows: Row[]) {
 	let titleOnly = params.get('in')==='title';
 	field.value = (params.get('q')??'').slice(0,180);
 	order.value = ['az','folder'].includes(params.get('sort')??'') ? params.get('sort')! : 'rank';
-	const create = <K extends keyof HTMLElementTagNameMap>(parent: HTMLElement, type: K, text = '') => {
-		const el = document.createElement(type);
+	const create = <K extends ControlTag>(parent: HTMLElement, type: K, text = '') => {
+		const el = part(type);
 		el.textContent = text;
 		parent.append(el);
 		return el;
@@ -280,5 +281,5 @@ function fullSearch(rows: Row[]) {
 }
 
 export function searchScript(notes: Snapshot['notes'], attachments: readonly string[] = []) {
-	return '('+fullSearch.toString()+')('+JSON.stringify(searchRows(notes,attachments)).replaceAll('<','\\u003c')+');';
+	return templateScript()+'('+fullSearch.toString()+')('+JSON.stringify(searchRows(notes,attachments)).replaceAll('<','\\u003c')+',wikiPart);';
 }

@@ -1,3 +1,4 @@
+import { readerTemplates } from './templates.ts';
 import { searchMarkup } from './search.ts';
 import { vaultDetails } from './profile-page.ts';
 import { findHome, type ExportInfo } from './home.ts';
@@ -25,6 +26,7 @@ export function renderDocument(title: string, articleHtml: string, navigation = 
 <link rel="stylesheet" href="${relativeHref(from, 'wiki.css')}">
 ${script}</head>
 <body>
+${nonce ? readerTemplates : ''}
 <header><a href="${relativeHref(from, home)}">${escapeHtml(vault)}</a></header>
 <div class="layout">${navigation}<main><h1 id="${escapeHtml(headingId(title))}">${safe}</h1>${articleHtml}${nonce ? `<footer><a href="${relativeHref(from, 'About.html')}">About this wiki</a> · <a href="${relativeHref(from, 'Files.html')}">Files</a></footer>` : ''}</main>${aside}</div>
 ${nonce && from !== 'Search.html' ? '<iframe hidden id="wiki-save" title="Save attachment" sandbox="allow-scripts"></iframe>' : ''}

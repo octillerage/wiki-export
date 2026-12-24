@@ -66,7 +66,7 @@ try{
   assert.equal(await transform(),before);
   await p.keyboard.press('Escape');await viewer.waitFor({state:'hidden'});
  }
- await p.locator('nav').getByText('Browse files',{exact:true}).click();
+ await p.locator('footer').getByText('Files',{exact:true}).click();
  await p.waitForURL('**/Files.html');
  assert.equal(await p.locator('main a[data-view-image]').count(),2);
  const notes=snapshot(['Home','Map.excalidraw'],['Photo.png']);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.19
+
+- Build the offline reader from bundled HTML and SVG templates. Graph, search, navigation, PDF controls and image viewing work without Obsidian or a network connection.
+
 ## 0.4.18
 
 - Use Obsidian vault APIs for reads and browser APIs for ZIP output. The plugin no longer imports Node.js filesystem modules or Electron.

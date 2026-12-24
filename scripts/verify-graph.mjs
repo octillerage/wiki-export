@@ -34,25 +34,25 @@ try{
  await p.setViewportSize({width:2560,height:1080});await go('pages/Home.html');
  for(const width of [390,2560]){
   await p.setViewportSize({width,height:860});
-  await p.evaluate(()=>{const note=document.createElement('p');note.id='long-note';note.textContent='Long note. '.repeat(6000);document.querySelector('main').prepend(note);window.scrollTo(0,1800);});
+  await p.evaluate(()=>{const note=document.createElement('p');note.id='long-note';note.textContent='Long note. '.repeat(6000);document.querySelector('main').prepend(note);window.scrollTo(0,1800);document.querySelector("main").scrollTop=1800;});
   const quick=p.locator('header input');
   await quick.fill('Overview');
   await p.waitForFunction(()=>{const nav=document.querySelector('.layout > nav.quick-results');return nav && nav.getBoundingClientRect().top>=document.querySelector('header').getBoundingClientRect().bottom-1 && nav.getBoundingClientRect().top<innerHeight;});
-  assert(await p.evaluate(()=>scrollY>1000 && document.querySelector('header').getBoundingClientRect().top===0 && document.documentElement.scrollWidth<=innerWidth));
+  assert(await p.evaluate(()=>scrollY+document.querySelector("main").scrollTop>1000 && document.querySelector('header').getBoundingClientRect().top===0 && document.documentElement.scrollWidth<=innerWidth));
   assert(await p.locator('.layout > nav').evaluate(el=>el.getBoundingClientRect().top>=document.querySelector('header').getBoundingClientRect().bottom-1 && el.getBoundingClientRect().top<innerHeight));
   await quick.press('ArrowDown');
   assert(await p.evaluate(()=>document.activeElement.closest('.layout > nav')!==null));
   await p.keyboard.press('Escape');
   assert(await quick.evaluate(el=>el===document.activeElement && el.value===''));
-  assert(!await p.locator('header .vs-link').evaluate(el=>new URLSearchParams(el.hash.slice(1)).has('q')));
+  assert(!await p.getByRole('link',{name:'Advanced search',exact:true}).evaluate(el=>new URLSearchParams(el.hash.slice(1)).has('q')));
   assert(await p.locator('.layout > nav > div:last-child').isVisible());
-  const before=await p.evaluate(()=>scrollY);
+  const before=await p.evaluate(()=>scrollY+document.querySelector("main").scrollTop);
   for(const control of [trigger,btn('Close')]){
    const box=await control.boundingBox();
    await p.mouse.click(box.x+box.width/2,box.y+box.height/2);
   }
   assert(await panel.isHidden());
-  assert.equal(await p.evaluate(()=>scrollY),before);
+  assert.equal(await p.evaluate(()=>scrollY+document.querySelector("main").scrollTop),before);
   await p.evaluate(()=>{window.scrollTo(0,0);document.querySelector('#long-note').remove();});
  }
  await p.setViewportSize({width:2560,height:1080});
@@ -125,7 +125,7 @@ try{
  }
  await trigger.click();
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
- await btn('Close').click();await p.locator('header input').fill('Overview');await p.locator('.vs-link').click();await p.waitForURL('**/Search.html*');
+ await btn('Close').click();await p.locator('header input').fill('Overview');await p.getByRole('link',{name:'Advanced search',exact:true}).click();await p.waitForURL('**/Search.html*');
  assert.equal(await p.locator('article').count(),2);
  await p.getByRole('button',{name:'Close search'}).click();
  await p.waitForURL('**/pages/Isolated.html');
@@ -137,7 +137,7 @@ try{
  for(const width of [390,1440]){
   await p.setViewportSize({width,height:844});
   await p.goto(pathToFileURL(join(dir,'pages/B/Overview.html')).href+'#section-target');
-  await p.waitForFunction(()=>window.scrollY>100);
+  await p.waitForFunction(()=>window.scrollY+document.querySelector("main").scrollTop>100);
   if(width===390){
    const quick=p.locator('header input');
    const offset=await p.evaluate(()=>window.scrollY);
@@ -161,10 +161,10 @@ try{
   const anchor=await p.locator('#section-target').boundingBox();
   const header=await p.locator('header').boundingBox();
   assert(anchor.y>=header.height-1 && anchor.y<840,JSON.stringify({width,anchor,header}));
-  await p.evaluate(()=>window.scrollBy(0,300));
-  const position=await p.evaluate(()=>scrollY);
+  await p.evaluate(()=>{window.scrollBy(0,300);document.querySelector("main").scrollBy(0,300);});
+  const position=await p.evaluate(()=>scrollY+document.querySelector("main").scrollTop);
   await p.waitForTimeout(120);
-  assert.equal(await p.evaluate(()=>scrollY),position);
+  assert.equal(await p.evaluate(()=>scrollY+document.querySelector("main").scrollTop),position);
   await go('Open Wiki.html');
  }
  await go('Open Wiki.html');await trigger.click();assert.deepEqual(await ids(),[0,1,2,3,4]);

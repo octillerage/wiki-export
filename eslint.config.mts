@@ -29,8 +29,4 @@ export default defineConfig(
 		},
 	},
 	...obsidianmd.configs.recommended,
-	{
-		files: ['src/reader.ts'],
-		rules: { 'obsidianmd/prefer-create-el': 'off' }, // No Obsidian globals in browser pages.
-	},
 );

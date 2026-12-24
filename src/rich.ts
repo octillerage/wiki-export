@@ -35,10 +35,11 @@ function passiveSvg(source: string) {
 	if (svg.localName !== 'svg' || !svg.hasAttribute('viewBox')) return '';
 	const tags = new Set('svg g path line polyline polygon rect circle ellipse text tspan marker defs'.split(' '));
 	const allowed = new Set('id class viewBox transform d x y x1 y1 x2 y2 dx dy width height rx ry points cx cy r refX refY orient markerWidth markerHeight markerUnits marker-end marker-start text-anchor'.split(' '));
-	for (const el of Array.from(svg.querySelectorAll('foreignObject'))) {
-		const text = svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'text');
+	const labels=Array.from(svg.querySelectorAll('foreignObject'));
+	const prototype=labels.length ? new DOMParser().parseFromString('<text xmlns="http://www.w3.org/2000/svg" y="16"/>','image/svg+xml').documentElement : null;
+	if (prototype) for (const el of labels) {
+		const text=svg.ownerDocument.importNode(prototype,false);
 		text.textContent = el.textContent;
-		text.setAttribute('y', '16');
 		el.replaceWith(text);
 	}
 	for (const el of [svg, ...Array.from(svg.querySelectorAll('*'))]) {

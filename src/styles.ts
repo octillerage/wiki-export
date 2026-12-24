@@ -47,7 +47,7 @@ main > .files-help {font-size:.9em;opacity:.8;margin-top:-.4rem}
 #page-results {overflow:auto;overflow-wrap:anywhere;font-size:.93em}
 #page-results :is(a,button,strong) {display:block;text-align:left;width:100%;padding:.35rem;border:none}
 main :is(h1,h2,h3,h4,h5,h6) {scroll-margin-top:calc(var(--wiki-bar,5rem) + 1rem)}
-@media(max-width:62rem){body > .layout:has(#page-panel){gap:.5rem;display:flex;flex-direction:column}body > .layout:has(#page-panel)>nav{position:static;flex:none;width:100%;max-height:22vh}#page-panel{position:static;flex:none;width:100%;max-height:34vh}body > .layout:has(#page-panel)>main{order:2}}
+@media(max-width:62rem){body > .layout:has(#page-panel){gap:.5rem;display:flex;flex-direction:column}body > .layout:has(#page-panel)>nav:not(.quick-results){position:static}body > .layout:has(#page-panel)>nav{flex:none;width:100%;max-height:22vh}#page-panel{position:static;flex:none;width:100%;max-height:34vh}body > .layout:has(#page-panel)>main{order:2}}
 @media print {#page-panel{display:none}}
 
 .wiki-storage > div {overflow-x:auto}
@@ -126,7 +126,7 @@ nav details details, nav details a { margin-inline-start: .75rem }
 @media(min-width:42.01rem){
  body .layout > nav { align-self:flex-start; min-height:0; height:calc(100dvh - var(--wiki-bar,5rem) - var(--nav-gap,0px) * 2); max-height:none; overflow:auto; position:sticky; top:calc(var(--wiki-bar,5rem) + var(--nav-gap,0px)) }
 }
-@media(max-width:42rem){
+@media(max-width:62rem){
  body .layout > nav:has(> div:last-child[hidden]) {height:var(--tree-height,32dvh)}
  body .layout > nav.quick-results {position:sticky;top:var(--wiki-bar,5rem);z-index:10;overflow:auto}
 }

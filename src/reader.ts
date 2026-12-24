@@ -1,3 +1,4 @@
+import { templateScript, type Part } from './templates.ts';
 import { graphEdges, mountGraph } from './graph.ts';
 import { articleBody, visibleProperties } from './content.ts';
 import type { Snapshot } from './markdown.ts';
@@ -66,7 +67,7 @@ export function lookup(terms: Index[2], query: string) {
 }
 
 // Serialized as a classic script. Keep this function independent of plugin globals.
-function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [string, number][], edges: [number, number][], mount: typeof mountGraph, noteCount: number, pageTools: typeof mountPagePanel, aliases:string[][], saveKey:string) {
+function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [string, number][], edges: [number, number][], mount: typeof mountGraph, noteCount: number, pageTools: typeof mountPagePanel, aliases:string[][], saveKey:string,part:Part) {
 	document.querySelectorAll<HTMLElement>('.pdf-pages').forEach(panel => {
 		const page = panel.children[Number(panel.dataset.page) - 1];
 		if (page instanceof HTMLElement) panel.scrollTop = page.offsetTop;
@@ -103,7 +104,7 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 				};
 				channel.port1.onmessage=(message:MessageEvent<unknown>)=>{
 					if (!(message.data instanceof Blob)) return finish(true);
-					const save=document.createElement('a');
+					const save=part('a');
 					save.download=decodeURIComponent(link.pathname.split('/').pop()!);
 					const url=URL.createObjectURL(message.data);
 					save.href=url;
@@ -125,20 +126,20 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 		});
 	}
 	const panel = document.querySelector('nav')!;
-	const input = document.createElement('input');
+	const input = part('input');
 	input.type = 'search';
 	input.placeholder = 'Quick search';
 	input.setAttribute('aria-label', input.placeholder);
-	const results = document.createElement('div');
-	const status = document.createElement('small');
+	const results = part('div');
+	const status = part('small');
 	status.setAttribute('role', 'status');
-	const tree = document.createElement('div');
+	const tree = part('div');
 	const header=document.querySelector('header')!;
 	const title=header.querySelector<HTMLAnchorElement>('a')!;
 	title.title=title.textContent??'';
-	const actions=document.createElement('div');
+	const actions=part('div');
 	actions.className='wiki-actions';
-	const home=document.createElement('a');
+	const home=part('a');
 	home.href=root;
 	home.textContent='Home';
 	home.className='vs-link';
@@ -174,14 +175,14 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 	measure();
 	panel.replaceChildren(status, results, tree);
 	function link(id: number, label: string) {
-		const a = document.createElement('a');
+		const a = part('a');
 		if (id < noteCount) a.textContent = label;
 		else {
 			const dot = label.lastIndexOf('.');
 			const hasExt = dot > label.lastIndexOf('/') + 1;
-			const caption = document.createElement('span');
+			const caption = part('span');
 			caption.textContent = hasExt ? label.slice(0,dot) : label;
-			const badge = document.createElement('small');
+			const badge = part('small');
 			badge.textContent = hasExt ? label.slice(dot+1).toUpperCase() : 'FILE';
 			a.title = names[id]!;
 			a.className = 'file-row';
@@ -226,8 +227,8 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 			}
 		}
 		for (const [name, children] of folders) {
-			const group = document.createElement('details');
-			const title = document.createElement('summary');
+			const group = part('details');
+			const title = part('summary');
 			title.textContent = name;
 			const key=folder+name+'/';
 			group.dataset.folder=key;
@@ -242,7 +243,7 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 		local.sort((a,b)=>names[a]!.localeCompare(names[b]!,undefined,{numeric:true}));
 		const initial=Math.max(50,counts.get(folder) ?? 0,Math.ceil((local.indexOf(current)+1)/50)*50);
 		let shown = 0;
-		const more = document.createElement('button');
+		const more = part('button');
 		function showNotes() {
 			more.remove();
 			const batch = local.slice(shown, shown ? shown + 50 : initial);
@@ -258,8 +259,8 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 		showNotes();
 	}
 	const current = urls.findIndex(url => new URL(url, root).href.replace(/%2B/gi, '+') === location.href.split('#')[0]?.replace(/%2B/gi, '+'));
-	pageTools(names,urls,aliases);
-	mount(names.slice(0,noteCount), urls.slice(0,noteCount), edges, current < noteCount ? current : -1, root);
+	pageTools(names,urls,aliases,part);
+	mount(names.slice(0,noteCount), urls.slice(0,noteCount), edges, current < noteCount ? current : -1, root,part);
 	branch(tree, names.map((_, i) => i), 0);
 	window.requestAnimationFrame(()=>{
 		if (scroll!==undefined) panel.scrollTop=scroll;
@@ -282,7 +283,7 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 		const { ids, suggestions } = search(terms, input.value);
 		status.textContent = ids.length ? ids.length + ' results' : 'No matches';
 		for (const term of suggestions) {
-			const button = document.createElement('button');
+			const button = part('button');
 			button.textContent = term;
 			button.onclick = () => {
 				input.value = input.value.trimEnd().replace(/[\p{L}\p{M}\p{N}]+$/u, term);
@@ -297,7 +298,7 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 			for (const id of next) results.append(link(id, names[id]!));
 			shown += next.length;
 			if (shown < ids.length) {
-				const button = document.createElement('button');
+				const button = part('button');
 				button.textContent = 'More results';
 				button.onclick = () => { button.remove(); more(); };
 				results.append(button);
@@ -332,11 +333,11 @@ export function readerScript(notes: Snapshot['notes'], downloads: [string, numbe
 		return [fm?.aliases,fm?.alias].flatMap((value:unknown):unknown[]=>Array.isArray(value)?value:[value]).filter((v):v is string=>typeof v==='string');
 	});
 	const data = JSON.stringify(makeIndex(notes,attachments)).replaceAll('<', '\\u003c');
-	return '(' + reader.toString() + ')(' + data + ',' + lookup.toString() + ',' + JSON.stringify(downloads) + ',' + JSON.stringify(graphEdges(notes, backlinks)) + ',' + mountGraph.toString() + ',' + notes.length + ',' + mountPagePanel.toString() + ',' + JSON.stringify(aliases).replaceAll('<','\\u003c') + ',' + JSON.stringify(saveKey) + ');';
+	return templateScript()+'(' + reader.toString() + ')(' + data + ',' + lookup.toString() + ',' + JSON.stringify(downloads) + ',' + JSON.stringify(graphEdges(notes, backlinks)) + ',' + mountGraph.toString() + ',' + notes.length + ',' + mountPagePanel.toString() + ',' + JSON.stringify(aliases).replaceAll('<','\\u003c') + ',' + JSON.stringify(saveKey) + ',wikiPart);';
 }
 
 // Serialized into reader.js. Keep all browser helpers local.
-function mountPagePanel(names:string[],urls:string[],aliases:string[][]) {
+function mountPagePanel(names:string[],urls:string[],aliases:string[][],part:Part) {
 	const noteCount=aliases.length;
 	const panel=document.getElementById('page-panel');
 	const main=document.querySelector('main');
@@ -345,7 +346,7 @@ function mountPagePanel(names:string[],urls:string[],aliases:string[][]) {
 	const contents=panel.querySelector<HTMLButtonElement>('#page-contents')!;
 	const links=panel.querySelector<HTMLButtonElement>('#page-links')!;
 	const input=panel.querySelector<HTMLInputElement>('#page-filter')!;
-		const tabs=document.createElement('div');
+		const tabs=part('div');
 	tabs.className='page-tabs';
 	tabs.append(contents,links);
 	const wide=window.matchMedia('(min-width:62.01rem)');
@@ -427,11 +428,11 @@ function mountPagePanel(names:string[],urls:string[],aliases:string[][]) {
 			mentions??=findMentions();
 			for (const [title,group] of [['Links',outgoing],['Unlinked mentions',mentions]] as const) {
 				const matches=[...group].filter(([,label])=>label.toLowerCase().includes(q));
-				const heading=document.createElement('strong');
+				const heading=part('strong');
 				heading.textContent=title+' ('+matches.length+')';
 				results.append(heading);
 				for (const [href,label] of matches) {
-					const a=document.createElement('a');
+					const a=part('a');
 					a.href=href;
 					a.textContent=label;
 					results.append(a);
@@ -460,11 +461,11 @@ function mountPagePanel(names:string[],urls:string[],aliases:string[][]) {
 				hidden.add(h);
 				continue;
 			}
-			const row=document.createElement('div');
+			const row=part('div');
 			row.className='outline-row';
 			row.style.paddingInlineStart=(Number(h.tagName[1])-1)*.75+'rem';
 			if (!q && branches.has(h)) {
-				const toggle=document.createElement('button');
+				const toggle=part('button');
 				toggle.className='outline-toggle';
 				toggle.textContent=collapsed.has(h)?'▸':'▾';
 				toggle.setAttribute('aria-label','Toggle '+h.textContent);
@@ -476,7 +477,7 @@ function mountPagePanel(names:string[],urls:string[],aliases:string[][]) {
 				};
 				row.append(toggle);
 			}
-			const button=document.createElement('button');
+			const button=part('button');
 			button.textContent=h.textContent;
 			button.onclick=()=>h.scrollIntoView({block:'start'});
 			buttons.set(h,button);
