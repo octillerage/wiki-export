@@ -6,7 +6,7 @@
 
 **Turn an Obsidian vault into a searchable wiki that opens offline.** Use your vault colors and typography, Retroma styling, or the Wiki Light and Wiki Dark presets. Send one ZIP. Your reader extracts it and opens **Open Wiki.html** in a browser. They can follow links, preview PDFs and explore the graph without installing Obsidian or running a server.
 
-**Windows desktop** · **Obsidian 1.14.4+** · **[v0.4.16](https://github.com/octillerage/wiki-export/releases/tag/0.4.16)**
+**Windows desktop** · **Obsidian 1.14.4+** · **[v0.4.17](https://github.com/octillerage/wiki-export/releases/tag/0.4.17)**
 
 ## Install
 
@@ -41,11 +41,11 @@ Extract the entire ZIP into a new folder and open **Open Wiki.html**. To share t
 > [!IMPORTANT]
 > **Review the export before sharing.** The homepage only sets the starting page. Other notes and standalone files, including documents ignored by Obsidian, can be included. **About this wiki** also lists installed plugins, versions and selected settings. For a limited audience, export from a separate vault containing only material you want to share.
 
-## Preview of 0.4.17
+## New in 0.4.17
 
 Exports skip online media without contacting image hosts. The progress dialog tells you when this happens. Check **About this wiki** for the affected notes. Search Obsidian settings for Homepage, Wiki Export or Wiki appearance.
 
-[Full release notes](https://github.com/octillerage/wiki-export/releases/tag/0.4.16) · [Search](#advanced-search) · [Graph](#explore-the-graph) · [Supported themes](#supported-themes)
+[Full release notes](https://github.com/octillerage/wiki-export/releases/tag/0.4.17) · [Search](#advanced-search) · [Graph](#explore-the-graph) · [Supported themes](#supported-themes)
 
 ### Wiki Light and Wiki Dark
 
@@ -98,7 +98,7 @@ Open **About this wiki** to see note and attachment counts, theme and color sche
 
 Export runs on Windows desktop. The plugin reads notes, attachments and selected vault and plugin settings, including standalone files discovered in vault folders. It uses direct filesystem access to stream large files, check paths and write a temporary archive beside the ZIP destination you choose. It can replace the destination after confirmation. **Show in folder** asks Windows to select the saved ZIP. Windows may reuse an existing Explorer window.
 
-Starting with 0.4.17, Wiki Export makes no web requests for covers or media. Export continues when online embeds are detected. Readers can still choose to open external links. Version 0.4.16 requests supported online covers.
+Starting with 0.4.17, Wiki Export makes no web requests for covers or media. Export continues when online embeds are detected. Readers can still choose to open external links.
 
 **Current vault** samples the active theme. Homepage detection, plugin information and native Excalidraw previews can use optional plugin integrations and depend on what the installed versions expose. Review **Files** and **About this wiki** before sharing.
 
