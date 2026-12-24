@@ -4,9 +4,9 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { unzipSync } from 'fflate';
 import { fixture, snapshot } from './export-fixture.mjs';
-import { exportZip } from '../src/archive.ts';
+import { exportZip } from '../tests/node/archive.ts';
 import { exportInfo } from '../src/home.ts';
-import { preferences, vaultProfile } from '../src/vault-info.ts';
+import { preferences, vaultProfile } from '../tests/node/vault-info.ts';
 
 test('About shows recreation details in offline ZIP and omits private or executable settings',async t=>{
 	const {root,vault} = await fixture(t);

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { unzipSync } from 'fflate';
 import { searchRows } from '../src/search.ts';
-import { exportZip } from '../src/archive.ts';
+import { exportZip } from '../tests/node/archive.ts';
 import { fixture, snapshot } from './export-fixture.mjs';
 
 test('full search preserves paths, aliases, and nested tags without indexing code as tags', () => {

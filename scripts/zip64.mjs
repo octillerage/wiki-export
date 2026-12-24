@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
-import { exportZip } from '../src/archive.ts';
+import { exportZip } from '../tests/node/archive.ts';
 import { snapshot } from '../tests/export-fixture.mjs';
 
 const destination = process.argv[2];

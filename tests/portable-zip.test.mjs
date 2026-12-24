@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { unzipSync } from 'fflate';
-import { exportZip } from '../src/archive.ts';
+import { exportZip } from '../tests/node/archive.ts';
 import { fixture, snapshot } from './export-fixture.mjs';
 
 test('an extracted wiki resolves Unicode, spaces and reserved URL characters below its new root', async t => {

@@ -72,7 +72,12 @@ export class ExportDialog extends Modal {
 	}
 
 	private dismiss() {
-		if (this.done) super.close();
+		if (this.done) {
+			const download=this.download;
+			if(download) window.setTimeout(()=>URL.revokeObjectURL(download),60000);
+			this.download=undefined;
+			super.close();
+		}
 	}
 
 	private finish(title:string) {
@@ -87,13 +92,13 @@ export class ExportDialog extends Modal {
 		close.focus();
 	}
 
-	complete(result:{target:string;skipped?:number;count:number;drawingWarnings?:string[];warnings:{sourcePath:string;link:string}[]},bytes?:number) {
-		this.finish('Export complete');
+	complete(result:{target:string;blob?:Blob;skipped?:number;count:number;drawingWarnings?:string[];warnings:{sourcePath:string;link:string}[]},bytes?:number) {
+		this.finish(result.blob?'ZIP ready':'Export complete');
 		this.percent.setText('100%');
 		this.bar.value=100;
-		this.task.setText('Wiki saved');
+		this.task.setText(result.blob?'Download requested':'Wiki saved');
 		this.detail.addClass('we-result');
-		this.detail.setText(result.target);
+		this.detail.setText((result.blob?'File name: ':'Saved: ')+result.target);
 		this.stats.empty();
 		this.metric('Notes exported').setText(result.count.toLocaleString());
 		this.metric('ZIP size').setText(bytes===undefined?'Unavailable':formatSize(bytes));
@@ -116,26 +121,17 @@ export class ExportDialog extends Modal {
 			}
 			if (result.warnings.length>100) details.createDiv({text:'Showing the first 100 links.'});
 		}
+		info.createDiv({text:result.blob?'Check Downloads or the folder you chose. If the download did not start, use Download again.':'Saved in the folder you chose in the Save dialog. The full path is unavailable.'});
 		info.createDiv({text:'Extract the ZIP, then open Open Wiki.html.'});
-		const reveal=this.actions.createEl('button',{text:'Show in folder',cls:'mod-cta'});
-		const hint=info.createDiv({attr:{role:'status'}});
-		reveal.onclick=()=>{
-			try {
-				type Shell={showItemInFolder:(path:string)=>void};
-				const electron=window.require('electron') as {
-					shell?:Shell;
-					remote?:{shell?:Shell};
-				};
-				const shell=electron.shell??electron.remote?.shell;
-				if (!shell) throw new Error();
-				shell.showItemInFolder(result.target);
-				hint.setText('If File Explorer opened in the background, click its flashing icon on the taskbar.');
-			} catch {
-				hint.setText('Could not open File Explorer. Copy the path above to locate your ZIP.');
-				reveal.disabled=true;
-			}
-		};
+		if(result.blob) {
+			const url=URL.createObjectURL(result.blob);
+			info.createEl('p',{text:'Save the ZIP outside your vault.'});
+			const retry=this.actions.createEl('a',{text:'Download again',cls:'mod-cta',attr:{href:url,download:result.target}});
+			this.download=url;
+			retry.click();
+		}
 	}
+	private download?:string;
 
 	failed(error:unknown) {
 		const cancelled=this.control.signal.aborted;

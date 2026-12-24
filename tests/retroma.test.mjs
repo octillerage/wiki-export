@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { unzipSync } from 'fflate';
-import { exportZip } from '../src/archive.ts';
+import { exportZip } from '../tests/node/archive.ts';
 import { retromaCss } from '../src/retroma.ts';
 import { fixture, snapshot } from './export-fixture.mjs';
 

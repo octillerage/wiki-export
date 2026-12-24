@@ -1,4 +1,4 @@
-import type { VaultProfile } from './vault-info.ts';
+import type { VaultProfile } from './profile-data.ts';
 import { escapeHtml } from './markdown.ts';
 
 export function vaultDetails(p: VaultProfile) {

@@ -1,6 +1,3 @@
-import { readFile, readdir, stat, realpath } from 'node:fs/promises';
-import { win32 } from 'node:path';
-import { sourceFile } from './destination.ts';
 import type { ExportInfo } from './home.ts';
 
 type Fields = Record<string, unknown>;
@@ -86,19 +83,15 @@ function panes(data: Fields) {
 	return layout;
 }
 
-export async function vaultProfile(root: string, folder: string, info: ExportInfo, palette: Record<string,string>) {
-	const dir = win32.join(root,folder);
+export async function collectProfile(io:{text:(rel:string)=>Promise<string|null>;names:(rel:string)=>Promise<string[]>}, info: ExportInfo, palette: Record<string,string>) {
 	const files: Record<string, Fields | string | string[]> = {};
 	const notes: string[] = [];
 	const manual: string[] = [];
 	async function read(rel: string) {
 		try {
-			const file = await sourceFile(root,folder + '/' + rel);
-			if (file.toLowerCase() !== win32.join(dir,rel).toLowerCase() || (await stat(file)).size > 4194304) {
-				notes.push(rel + ' skipped (linked or oversized).');
-				return '';
-			}
-			return (await readFile(file,'utf8')).replace(/^\uFEFF/,'');
+			const raw=await io.text(rel);
+			if (raw===null||raw.length>4194304) {notes.push(rel+' skipped (linked or oversized).');return '';}
+			return raw.replace(/^\uFEFF/,'');
 		} catch { return ''; }
 	}
 	async function json(rel: string) {
@@ -111,9 +104,7 @@ export async function vaultProfile(root: string, folder: string, info: ExportInf
 	}
 	async function list(rel: string) {
 		try {
-			const path = win32.join(dir,rel);
-			if ((await realpath(path)).toLowerCase() !== path.toLowerCase()) return [];
-			return (await readdir(path)).filter(filePart).sort();
+			return (await io.names(rel)).filter(filePart).sort();
 		} catch { return []; }
 	}
 	const record = (file: string, id: string, raw: Fields) => {
@@ -170,4 +161,4 @@ export async function vaultProfile(root: string, folder: string, info: ExportInf
 	return {versions:{obsidian:info.obsidian,exporter:info.exporter,version:info.version},requirements,theme,manifest,appearance,community,core:files['core-plugins.json'],palette,files,notes,manual,desktop,mobile,
 		snippets:snippets.map(name=>({name,enabled:enabled.includes(name.slice(0,-4))}))};
 }
-export type VaultProfile = Awaited<ReturnType<typeof vaultProfile>>;
+export type VaultProfile = Awaited<ReturnType<typeof collectProfile>>;

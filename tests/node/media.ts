@@ -1,3 +1,4 @@
+// Node-only regression harness for the previous filesystem exporter.
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 

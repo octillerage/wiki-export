@@ -1,6 +1,7 @@
+// Node-only regression harness for the previous filesystem exporter.
 import { lstat, realpath } from 'node:fs/promises';
 import { win32 } from 'node:path';
-import { outputPath } from './paths.ts';
+import { outputPath } from '../../src/paths.ts';
 
 export function assertSeparatePaths(vault: string, destination: string): void {
 	const local = /^[a-zA-Z]:[\\/]/;

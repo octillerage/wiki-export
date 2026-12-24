@@ -1,7 +1,7 @@
-import type { VaultProfile } from './vault-info.ts';
+import type { VaultProfile } from './profile-data.ts';
 import { articleBody, visibleProperties } from './content.ts';
 import type { ExportInfo } from './home.ts';
-import type { PageImage } from './pdf.ts';
+import type { PageImage } from './page-images.ts';
 import katex from 'katex';
 import type Token from 'markdown-it/lib/token.mjs';
 import MarkdownIt from 'markdown-it';

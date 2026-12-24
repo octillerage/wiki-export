@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { chromium, firefox } from 'playwright';
 import { unzipSync } from 'fflate';
 import { snapshot } from '../tests/export-fixture.mjs';
-import { exportZip } from '../src/archive.ts';
+import { exportZip } from '../tests/node/archive.ts';
 
 const channels=process.argv.slice(2);
 if (!channels.length) channels.push('msedge','chrome','firefox');

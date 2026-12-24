@@ -1,6 +1,6 @@
 import {chromium} from 'playwright';
 import {snapshot} from '../tests/export-fixture.mjs';
-import {exportZip} from '../src/archive.ts';
+import {exportZip} from '../tests/node/archive.ts';
 import {retromaCss} from '../src/retroma.ts';
 import {unzipSync} from 'fflate';
 import {rmSync,mkdtempSync,readFileSync,mkdirSync,writeFileSync} from 'node:fs';

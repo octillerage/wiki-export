@@ -1,12 +1,13 @@
+// Node-only regression harness for the previous filesystem exporter.
 import { createHash } from 'node:crypto';
 import { constants, createReadStream } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { win32 } from 'node:path';
 import { inspectPath, safeDestination, sourceFile } from './destination.ts';
-import type { Snapshot } from './markdown.ts';
-import { outputPath } from './paths.ts';
-import { renderPages } from './render.ts';
-import { wikiCss } from './styles.ts';
+import type { Snapshot } from '../../src/markdown.ts';
+import { outputPath } from '../../src/paths.ts';
+import { renderPages } from '../../src/render.ts';
+import { wikiCss } from '../../src/styles.ts';
 
 const marker = '.wiki-export.json';
 

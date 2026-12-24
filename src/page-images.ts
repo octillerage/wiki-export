@@ -1,4 +1,3 @@
-import { readFile, stat } from 'node:fs/promises';
 
 type Viewport = { width: number; height: number };
 type PdfPage = {
@@ -51,12 +50,11 @@ async function renderPage(page:PdfPage, signal:AbortSignal): Promise<PageImage> 
 	}
 }
 
-export async function* rasterize(lib: PdfLibrary, file: string, signal: AbortSignal, onlyPage?: number): AsyncGenerator<PageImage> {
+export async function* renderPdf(lib: PdfLibrary, read: ()=>Promise<ArrayBuffer | Uint8Array>, signal: AbortSignal, onlyPage?: number): AsyncGenerator<PageImage> {
 	signal.throwIfAborted();
 	if (onlyPage!==undefined && (!Number.isSafeInteger(onlyPage) || onlyPage<1)) return;
-	if ((await stat(file)).size > 128 * 1024 * 1024) return;
 	const open=async (maxImageSize:number) => {
-		const data=new Uint8Array(await readFile(file,{signal}));
+		const data=new Uint8Array(await read());
 		const options={data,isEvalSupported:false,useWorkerFetch:false,maxImageSize} as const;
 		return maxImageSize===32_000_000 ? lib.getDocument(options) :
 			lib.getDocument({...options,isImageDecoderSupported:false,isOffscreenCanvasSupported:false});

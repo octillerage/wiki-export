@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fixture, snapshot, contents } from './export-fixture.mjs';
 
 import { unzipSync } from 'fflate';
-import { exportZip, zipTarget } from '../src/archive.ts';
+import { exportZip, zipTarget } from '../tests/node/archive.ts';
 import { lookup, makeIndex, readerScript } from '../src/reader.ts';
 import { safeStyle } from '../src/theme.ts';
 import { Script } from 'node:vm';
@@ -103,7 +103,7 @@ test('interrupted ZIP staging preserves the previous export and allows retry', a
 	await writeFile(join(vault, 'test.pdf'), 'fixture');
 	const child = spawnSync(process.execPath, ['--input-type=module', '-e', `
 		import { snapshot } from './tests/export-fixture.mjs';
-		import { exportZip } from './src/archive.ts';
+		import { exportZip } from './tests/node/archive.ts';
 		import { readdir, stat } from 'node:fs/promises';
 		import { dirname, join } from 'node:path';
 		const next = snapshot(['Changed'], ['diagram.png']);
@@ -164,7 +164,7 @@ test('cancel from live progress leaves the existing archive untouched',async t=>
 
 test('a confirmed native Save may replace an older ZIP but cannot overwrite later edits',async t=>{
 	const {root,vault}=await fixture(t);
-	const {selectedZip}=await import('../src/archive.ts');
+	const {selectedZip}=await import('../tests/node/archive.ts');
 	const path=join(root,'Downloads.zip');
 	await writeFile(path,'prior archive');
 	const selection=await selectedZip(path);
@@ -227,7 +227,7 @@ test('page controls are scoped to notes and their shared search follows both but
 });
 
 test('large originals and playable media avoid a duplicate ZIP payload',async ()=>{
-	const {needsDownloadCopy}=await import('../src/archive.ts');
+	const {needsDownloadCopy}=await import('../tests/node/archive.ts');
 	assert.equal(needsDownloadCopy('notes.pdf',100*1024**2),true);
 	assert.equal(needsDownloadCopy('notes.pdf',100*1024**2+1),false);
 	assert.equal(needsDownloadCopy('clip.MP4',10),false);

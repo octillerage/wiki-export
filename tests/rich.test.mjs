@@ -5,7 +5,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import LZString from 'lz-string';
 import { unzipSync } from 'fflate';
 import { drawingSvg } from '../src/drawing.ts';
-import { exportZip } from '../src/archive.ts';
+import { exportZip } from '../tests/node/archive.ts';
 import { snapshotVault } from '../src/plan.ts';
 import { renderArticle } from '../src/markdown.ts';
 import { highlight, safeDiagram, prepareRich } from '../src/rich.ts';
@@ -203,7 +203,7 @@ test('note tables get a focusable overflow container',()=>{
 });
 
 test('PDF ink accepts saturated colors and ignores transparent pixels',async()=>{
-	const {hasInk}=await import('../src/pdf.ts');
+	const {hasInk}=await import('../tests/node/pdf.ts');
 	const ink=(data)=>hasInk({getImageData:()=>({data})},1,1);
 	assert.equal(ink([255,0,0,255]),true);
 	assert.equal(ink([0,0,0,0]),false);
@@ -231,7 +231,7 @@ test('drawing uses requested PDF page below annotation',async t=>{
 test('disk scan skips config and hidden folders while including standalone files',async t=>{
 	const {vault}=await fixture(t);
 	const {mkdir}=await import('node:fs/promises');
-	const {diskMedia}=await import('../src/media.ts');
+	const {diskMedia}=await import('../tests/node/media.ts');
 	for(const folder of ['.hidden','prefs','Drop']){
 		await mkdir(join(vault,folder));
 		await writeFile(join(vault,folder,'test.PDF'),'mock');
@@ -243,7 +243,7 @@ test('disk scan skips config and hidden folders while including standalone files
 
 test('blank PDF retries are bounded and preserve page count',async t=>{
 	const {vault}=await fixture(t);
-	const {rasterize}=await import('../src/pdf.ts');
+	const {rasterize}=await import('../tests/node/pdf.ts');
 	const file=join(vault,'blank.pdf');
 	await writeFile(file,'mock');
 	let opens=0,closed=0;
@@ -277,7 +277,7 @@ test('real note renderer numbers tables locally and preserves cell markup',()=>{
 });
 
 test('PDF ink scan checks the final partial stripe without reading past the page',async()=>{
-	const {hasInk}=await import('../src/pdf.ts');
+	const {hasInk}=await import('../tests/node/pdf.ts');
 	const calls=[];
 	const context={getImageData(x,y,w,h){
 		calls.push([x,y,w,h]);
@@ -314,7 +314,7 @@ test('standalone drawings accept inline raster backgrounds but not raw PDF data 
 
 test('50 scanned cards recover beyond page three and cancel cleanly at 25',async t=>{
 	const {vault}=await fixture(t);
-	const {rasterize,hasInk}=await import('../src/pdf.ts');
+	const {rasterize,hasInk}=await import('../tests/node/pdf.ts');
 	const file=join(vault,'cards.pdf');
 	await writeFile(file,'mock');
 	const requests=[],closed=[],viewports=[];

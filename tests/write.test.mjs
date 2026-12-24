@@ -3,8 +3,8 @@ import test from 'node:test';
 import { mkdir, readdir, readFile, realpath, rename, rm, symlink, writeFile, access } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { resolveCandidate, safeDestination, sourceFile } from '../src/destination.ts';
-import { writeWiki } from '../src/write.ts';
+import { resolveCandidate, safeDestination, sourceFile } from '../tests/node/destination.ts';
+import { writeWiki } from '../tests/node/write.ts';
 import { fixture, snapshot, contents } from './export-fixture.mjs';
 
 test('resolves absent ancestors without creating anything and rejects files and junctions', async t => {

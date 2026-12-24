@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.18
+
+- Use Obsidian vault APIs for reads and browser APIs for ZIP output. The plugin no longer imports Node.js filesystem modules or Electron.
+- Save through the system picker where supported. Otherwise download automatically with a manual retry link. **Show in folder** is no longer available.
+- Archives must be smaller than 4 GiB and contain fewer than 65,535 ZIP entries. Large attachments need more memory. Keep 0.4.17 for ZIP64 exports.
+
 ## 0.4.17
 
 - Export without requesting online covers or embedded media. A nonblocking notice appears during export. About this wiki lists omitted media and the notes that reference it.

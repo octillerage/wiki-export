@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertSeparatePaths } from '../src/destination.ts';
+import { assertSeparatePaths } from '../tests/node/destination.ts';
 
 test('assertSeparatePaths', async (t) => {
 	await t.test('allows separate paths on different drives', () => {

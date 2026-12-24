@@ -6,7 +6,7 @@
 
 **Turn an Obsidian vault into a searchable wiki that opens offline.** Use your vault colors and typography, Retroma styling, or the Wiki Light and Wiki Dark presets. Send one ZIP. Your reader extracts it and opens **Open Wiki.html** in a browser. They can follow links, preview PDFs and explore the graph without installing Obsidian or running a server.
 
-**Windows desktop** · **Obsidian 1.14.4+** · **[v0.4.17](https://github.com/octillerage/wiki-export/releases/tag/0.4.17)**
+**Windows desktop** · **Obsidian 1.14.4+** · **[v0.4.18](https://github.com/octillerage/wiki-export/releases/tag/0.4.18)**
 
 ## Install
 
@@ -22,13 +22,13 @@ Open **Settings → Wiki Export**. Keep the detected homepage or type a note nam
 
 Keep **Current vault** to follow your theme, or choose **Wiki Light** or **Wiki Dark** for a consistent appearance. **Preview** shows a sample without exporting. Presets reset when you reload the plugin.
 
-Click **Export Wiki** and save the ZIP outside your vault on a local Windows drive that supports hard links.
+Click **Export Wiki** and save the ZIP outside your vault. If no picker opens, the plugin requests a download automatically. Use **Download again** if needed.
 
 ![Illustration of Wiki Export settings with the Homepage field and Export Wiki button](docs/settings.png)
 
 ### 2. Follow the export
 
-The progress window shows how many files are packed, the estimated ZIP size and the time remaining. Large exports start automatically. Click **Cancel export** or **×** to stop packing. Clicking outside leaves the window open. When it finishes, review any unresolved links and click **Show in folder** to find the ZIP.
+The progress window shows how many files are packed, the estimated ZIP size and the time remaining. Large exports start automatically. Click **Cancel export** or **×** to stop packing. Clicking outside leaves the window open. When it finishes, review any unresolved links and check the filename. Look in the folder you chose or in Downloads.
 
 ![Example of the packing dialog showing file count, estimated size, time remaining and Cancel export](docs/packing.png)
 
@@ -41,11 +41,11 @@ Extract the entire ZIP into a new folder and open **Open Wiki.html**. To share t
 > [!IMPORTANT]
 > **Review the export before sharing.** The homepage only sets the starting page. Other notes and standalone files, including documents ignored by Obsidian, can be included. **About this wiki** also lists installed plugins, versions and selected settings. For a limited audience, export from a separate vault containing only material you want to share.
 
-## New in 0.4.17
+## New in 0.4.18
 
-Exports skip online media without contacting image hosts. The progress dialog tells you when this happens. Check **About this wiki** for the affected notes. Search Obsidian settings for Homepage, Wiki Export or Wiki appearance.
+The plugin now uses Obsidian and browser APIs without Node.js filesystem access. Exports skip online media without contacting image hosts. The progress dialog tells you when this happens. Check **About this wiki** for the affected notes. Search Obsidian settings for Homepage, Wiki Export or Wiki appearance.
 
-[Full release notes](https://github.com/octillerage/wiki-export/releases/tag/0.4.17) · [Search](#advanced-search) · [Graph](#explore-the-graph) · [Supported themes](#supported-themes)
+[Full release notes](https://github.com/octillerage/wiki-export/releases/tag/0.4.18) · [Search](#advanced-search) · [Graph](#explore-the-graph) · [Supported themes](#supported-themes)
 
 ### Wiki Light and Wiki Dark
 
@@ -96,7 +96,7 @@ Open **About this wiki** to see note and attachment counts, theme and color sche
 
 ## File access and privacy
 
-Export runs on Windows desktop. The plugin reads notes, attachments and selected vault and plugin settings, including standalone files discovered in vault folders. It uses direct filesystem access to stream large files, check paths and write a temporary archive beside the ZIP destination you choose. It can replace the destination after confirmation. **Show in folder** asks Windows to select the saved ZIP. Windows may reuse an existing Explorer window.
+Export runs on Windows desktop. The plugin reads notes, attachments and selected vault and plugin settings, including standalone files discovered in vault folders. The plugin reads through Obsidian’s vault APIs and saves through the browser. It sees the filename but cannot display the full destination path. Archives must be under 4 GiB with fewer than 65,535 entries. Large attachments can require substantial memory. For ZIP64 use [0.4.17](https://github.com/octillerage/wiki-export/releases/tag/0.4.17).
 
 Starting with 0.4.17, Wiki Export makes no web requests for covers or media. Export continues when online embeds are detected. Readers can still choose to open external links.
 
