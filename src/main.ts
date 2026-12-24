@@ -100,8 +100,9 @@ export default class WikiExportPlugin extends Plugin {
 				];
 			}
 			private appearanceRow(picker:Setting) {
-				const extra=picker.settingEl.createDiv();
-				picker.settingEl.after(extra);
+				// Obsidian may attach the setting row only after render returns.
+				picker.settingEl.addClass('we-appearance-row');
+				const extra=picker.settingEl.createDiv({cls:'we-appearance-extra'});
 				const preview=extra.createEl('iframe',{cls:'we-appearance-preview',attr:{sandbox:'',title:'Wiki appearance preview'}});
 				preview.hidden=true;
 				const sample=extra.createEl('details',{cls:'we-style-sample'});
@@ -120,7 +121,7 @@ export default class WikiExportPlugin extends Plugin {
 					if (preview.hidden) preview.removeAttribute('srcdoc');
 					else refresh();
 				}));
-				return ()=>extra.remove();
+				return ()=>{extra.remove();picker.settingEl.removeClass('we-appearance-row');};
 			}
 		}(this.app, this));
 	}

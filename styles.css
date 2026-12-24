@@ -13,6 +13,8 @@ input.wiki-export-home { width: min(22rem, 42vw); }
 .wiki-export-progress .we-info summary {cursor:pointer}
 .wiki-export-progress .we-info ul {max-height:20vh;overflow:auto;overflow-wrap:anywhere;user-select:text}
 
+.setting-item.we-appearance-row {flex-wrap:wrap}
+.we-appearance-row > .we-appearance-extra {flex:0 0 100%;width:100%;min-width:0;max-width:100%;grid-column:1 / -1}
 .we-appearance-preview {width:100%;height:330px;border:1px solid var(--background-modifier-border);border-radius:8px}
 .we-appearance-preview[hidden] {display:none}
 

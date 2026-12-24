@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.20
+
+- Scroll notes from either margin between the sidebars.
+- Restore the settings preview and sample CSS.
+
 ## 0.4.19
 
 - Build the offline reader from bundled HTML and SVG templates. Graph, search, navigation, PDF controls and image viewing work without Obsidian or a network connection.

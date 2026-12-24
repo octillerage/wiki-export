@@ -147,6 +147,16 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 	header.append(input,actions);
 	header.classList.add('wiki-header');
 	const main=document.querySelector('main')!;
+	// The centered reading column leaves bare layout space on wide screens.
+	// Only forward wheels from that space. Nested viewers and rails scroll natively.
+	const layout=main.parentElement!;
+	layout.addEventListener('wheel',event=>{
+		if(event.target!==layout || event.ctrlKey || event.metaKey || event.shiftKey || !event.deltaY) return;
+		if(getComputedStyle(main).overflowY!=='auto' || main.scrollHeight<=main.clientHeight) return;
+		const unit=event.deltaMode===1 ? parseFloat(getComputedStyle(main).lineHeight)||16 : event.deltaMode===2 ? main.clientHeight : 1;
+		event.preventDefault();
+		main.scrollBy({top:event.deltaY*unit,behavior:'instant'});
+	},{passive:false});
 	const measure=()=>{
 		// Take the scrollbar out of the trailing padding, keeping the reading column centered.
 		const style=getComputedStyle(main);
