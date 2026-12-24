@@ -1,5 +1,4 @@
-import { escapeHtml } from './markdown.ts';
-import { coverUrl } from './content.ts';
+import { escapeHtml, onlineMedia } from './markdown.ts';
 import { viewerStyle, mountViewer } from './viewer.ts';
 import { StorageReport } from './storage.ts';
 import type { PackingMeter } from './progress.ts';
@@ -8,7 +7,7 @@ import { searchScript, searchShortcut } from './search.ts';
 import { searchStyle } from './search-style.ts';
 import { profileCss, profileReader } from './profile-page.ts';
 import { retromaReader } from './retroma.ts';
-import { drawingSvg } from './drawing.ts';
+import { drawingSvg, localScene } from './drawing.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { stat, link, mkdtemp, open, readFile, realpath, rename, rmdir, unlink } from 'node:fs/promises';
@@ -151,40 +150,7 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 		if (rich && !rich.pdf && snapshot.attachments.some(path=>embedded.has(path) && /\.pdf$/i.test(path))) {
 			rich.drawingWarnings?.push('PDF renderer unavailable. Open the original PDFs to view them.');
 		}
-		const covers=new Map<string,string>();
-		const skippedCovers=rich?.skippedCovers ?? [];
-		skippedCovers.length=0;
-		if (rich?.loadCover) {
-			const load=rich.loadCover;
-			const byUrl=new Map<string,string[]>();
-			for (const note of snapshot.notes) {
-				const url=coverUrl(note);
-				if (!url) continue;
-				const owners=byUrl.get(url)??[];
-				owners.push(note.path);
-				byUrl.set(url,owners);
-			}
-			const jobs=[...byUrl];
-
-			for (let i=0;i<jobs.length;i+=4) {
-				signal.throwIfAborted();
-				const batch=jobs.slice(i,i+4);
-				const images=await Promise.all(batch.map(([url])=>load(url,signal).catch(()=>undefined)));
-				for (const [j,[url,owners]] of batch.entries()) {
-					signal.throwIfAborted();
-					const bytes=images[j];
-					if (!bytes) { skippedCovers.push({url,owners}); continue; }
-					const path='covers/'+(i+j+1)+'.jpg';
-					await add(path,bytes,false,owners[0],true);
-					for (const owner of owners) covers.set(owner,path);
-				}
-				if (i===0 && images.every(bytes=>!bytes) && jobs.length>4) {
-					for (const [url,owners] of jobs.slice(4)) skippedCovers.push({url,owners});
-					break;
-				}
-			}
-		}
-		const render = { ...rich, covers, skippedCovers, pages, diagrams: rich?.diagrams ?? new Map<string, string>(), drawings };
+		const render = { ...rich, onlineMedia: rich?.onlineMedia ?? onlineMedia(snapshot.notes), pages, diagrams: rich?.diagrams ?? new Map<string, string>(), drawings };
 		const assets=new Map(snapshot.attachments.map(path=>[path.toLowerCase(),path]));
 		const uniqueNames=new Map<string,string|null>();
 		for (const [key,name] of assets) {
@@ -195,7 +161,7 @@ async function buildZip(path: string, vault: string, snapshot: Snapshot, name: s
 			signal.throwIfAborted();
 			meter?.start('Rendering '+path);
 			let svg='';
-			if (rich?.renderDrawing) {
+			if (rich?.renderDrawing && localScene(source)) {
 				try { svg=await rich.renderDrawing(path); }
 				catch { /* Use an existing local preview or the standalone renderer. */ }
 				signal.throwIfAborted();

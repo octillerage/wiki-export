@@ -233,30 +233,26 @@ test('large originals and playable media avoid a duplicate ZIP payload',async ()
 	assert.equal(needsDownloadCopy('clip.MP4',10),false);
 });
 
-test('Templater covers are local, shared, and placed after clickable properties',async t=>{
+test('offline exports report shared covers and remote embeds without downloading',async t=>{
 	const {root,vault}=await fixture(t);
 	const graph=snapshot(['Home','Second']);
 	const requests=[];
 	const target=join(root,'Covers.zip');
 	for(const note of graph.notes){
 		note.markdown='![tp.web.random_picture](https://images.unsplash.com/photo-123-abc?w=900&h=300&utm_source=abc)\n\n# [Example](https://example.org/)';
+		note.markdown+='\n\n![media][id]\n\n[id]: https://cdn.example.org/movie.mp4?token=private\n\n`![fake](https://fake.test/x)`';
 		note.metadata={frontmatter:{url:'https://example.org/'}};
 	}
 	await exportZip(vault,target,graph,'Covers','',undefined,{diagrams:new Map(),loadCover:async url=>{requests.push(url);return Buffer.from([255,216,255,217]);}});
 	const zip=unzipSync(await readFile(target));
-	assert.equal(requests.length,1);
-	assert.doesNotMatch(requests[0],/utm_source/);
-	assert.ok(zip['covers/1.jpg']);
+	assert.deepEqual(requests,[]);
+	assert.ok(!zip['covers/1.jpg']);
 	const html=Buffer.from(zip['pages/Home.html']).toString();
 	assert.match(html,/<dd><a href="https:\/\/example.org\/"/);
-	assert.match(html,/<\/details><img class="note-cover" src="\.\.\/covers\/1.jpg"/);
 	assert.doesNotMatch(html,/images.unsplash.com/);
-	assert.doesNotMatch(Buffer.from(zip['About.html']).toString(),/Skipped online images/);
-	const skippedCovers=[];
-	const offline=join(root,'Offline.zip');
-	await exportZip(vault,offline,graph,'Offline','',undefined,{diagrams:new Map(),skippedCovers,loadCover:async()=>{throw Error('offline');}});
-	assert.equal(skippedCovers.length,1);
-	const report=Buffer.from(unzipSync(await readFile(offline))['About.html']).toString();
-	assert.match(report,/Skipped online images · 1/);
-	assert.match(report,/Home, Second — <a href="https:\/\/images.unsplash.com\/photo-123-abc/);
+	const report=Buffer.from(zip['About.html']).toString();
+	assert.match(report,/Online media omitted · 2/);
+	assert.ok(report.includes('Home, Second — <code>images.unsplash.com/photo-123-abc</code>'));
+	assert.ok(report.includes('cdn.example.org/movie.mp4'));
+	assert.doesNotMatch(report,/utm_source|token=private|fake.test/);
 });

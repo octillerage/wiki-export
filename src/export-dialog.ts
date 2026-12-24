@@ -23,6 +23,13 @@ export class ExportDialog extends Modal {
 	private last = 0;
 	private done = false;
 	private readonly closeButton:HTMLElement|null;
+	private onlineNotice?: HTMLElement;
+	showOnlineWarning(count:number) {
+		const note=this.contentEl.createEl("p",{attr:{role:"status"}});
+		note.setText("Continuing offline. Skipping "+count+" online media source"+(count===1?"":"s")+". See About this wiki for affected notes.");
+		this.actions.before(note);
+		this.onlineNotice=note;
+	}
 	private largeNotice?: HTMLElement;
 
 	constructor(app:App, private control:AbortController) {
@@ -71,6 +78,7 @@ export class ExportDialog extends Modal {
 	private finish(title:string) {
 		this.done=true;
 		this.closeButton?.setAttribute('aria-label','Close');
+		this.onlineNotice?.remove();
 		this.largeNotice?.remove();
 		this.setTitle(title);
 		this.actions.empty();
@@ -92,7 +100,7 @@ export class ExportDialog extends Modal {
 		this.metric('Unresolved links').setText(result.warnings.length.toLocaleString());
 		const info=this.contentEl.createDiv({cls:'we-info'});
 		this.actions.before(info);
-		if (result.skipped) info.createEl('p',{text:result.skipped+' online image'+(result.skipped===1?'':'s')+' skipped. See About this wiki for details.'});
+		if (result.skipped) info.createEl('p',{text:result.skipped+' online media source'+(result.skipped===1?'':'s')+' skipped. See About this wiki for details.'});
 		if (result.drawingWarnings?.length) {
 			const report=info.createEl('details');
 			report.createEl('summary',{text:'Review file previews ('+result.drawingWarnings.length+')'});

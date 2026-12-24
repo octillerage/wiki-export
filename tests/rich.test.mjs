@@ -150,8 +150,10 @@ test('large Excalidraw connectors with negative offsets stay inside the preview'
 test('native drawing exports take priority and preserve editable sources',async t=>{
 	const {root,vault}=await fixture(t);
 	const graph=snapshot(['Plan.excalidraw'],['Board.excalidraw']);
-	graph.notes[0].markdown=packed;
-	await writeFile(join(vault,'Board.excalidraw'),scene);
+	const local=scene.replace('url(https://evil.example)','#123456');
+	const packedLocal=packed.replace(LZString.compressToBase64(scene),LZString.compressToBase64(local));
+	graph.notes[0].markdown=packedLocal;
+	await writeFile(join(vault,'Board.excalidraw'),local);
 	const calls=[];
 	const rich={diagrams:new Map(),drawingWarnings:[],renderDrawing:async path=>{
 		calls.push(path);
@@ -163,8 +165,19 @@ test('native drawing exports take priority and preserve editable sources',async 
 	assert.deepEqual(calls,['Plan.excalidraw.md','Board.excalidraw']);
 	assert.deepEqual(rich.drawingWarnings,[]);
 	for(const name of calls) assert.match(Buffer.from(zip['drawings/'+name+'.svg']).toString(),/M0 0L10/);
-	assert.equal(Buffer.from(zip['sources/Plan.excalidraw.md']).toString(),packed);
-	assert.equal(Buffer.from(zip['assets/Board.excalidraw']).toString(),scene);
+	assert.equal(Buffer.from(zip['sources/Plan.excalidraw.md']).toString(),packedLocal);
+	assert.equal(Buffer.from(zip['assets/Board.excalidraw']).toString(),local);
+});
+
+test('remote drawing references never reach the native renderer, including compressed scenes',async t=>{
+	const {root,vault}=await fixture(t);
+	const graph=snapshot(['Plan.excalidraw'],['Board.excalidraw']);
+	graph.notes[0].markdown=packed;
+	await writeFile(join(vault,'Board.excalidraw'),scene);
+	const calls=[];
+	await exportZip(vault,join(root,'Offline.zip'),graph,'Offline','',undefined,
+		{diagrams:new Map(),drawingWarnings:[],renderDrawing:async path=>{calls.push(path);return '';}});
+	assert.deepEqual(calls,[]);
 });
 
 test('saved preview, embedded raster fallback and unreadable drawings are reported separately',async t=>{

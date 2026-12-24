@@ -15,17 +15,43 @@ md.renderer.rules.table_open = (tokens,index) => '<div class="note-table" tabind
 md.renderer.rules.table_close = () => '</table></div>';
 export const escapeHtml = (value: string) => md.utils.escapeHtml(value).replaceAll("'", '&#39;');
 
+// Parse embeds, including reference-style images and leading covers, before
+// articleBody strips template syntax. Never resolve or request an address.
+export function onlineMedia(notes:Snapshot['notes']) {
+	const files=new Map<string,Set<string>>();
+	for (const note of notes) {
+		function record(raw:string) {
+			if (!/^(?:https?:)?\/\//i.test(raw)) return;
+			try {
+				const url=new URL(raw.startsWith('//')?'https:'+raw:raw);
+				const label=url.host+url.pathname;
+				const owners=files.get(label)??new Set<string>();
+				owners.add(note.path);
+				files.set(label,owners);
+			} catch { /* Ignore malformed embeds. */ }
+		}
+		if (!note.markdown.includes('//')) continue;
+		for (const block of md.parse(note.markdown,{})) {
+			for (const token of block.children??[]) {
+				if (token.type==='image') record(token.attrGet('src')??'');
+				if (token.type==='text') {
+					for (const hit of token.content.matchAll(/!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]|<(?:img|video|audio|source|iframe)\b[^>]*?\bsrc\s*=\s*["']?([^\s"'>]+)/gi)) record(hit[1]??hit[2]??'');
+				}
+			}
+		}
+	}
+	return Array.from(files,([url,owners])=>({url,owners:[...owners]}));
+}
+
 export type RichContent = {
 	info?: ExportInfo;
-	loadCover?: (url:string,signal:AbortSignal)=>Promise<Uint8Array>;
-	covers?: Map<string,string>;
 	profile?: VaultProfile;
 	backlinks?: Snapshot['backlinks'];
 	diagrams: Map<string, string>;
 	drawings?: Map<string, string>;
 	renderDrawing?: (path:string)=>Promise<string>;
 	drawingWarnings?: string[];
-	skippedCovers?: {url:string;owners:string[]}[];
+	onlineMedia?: {url:string;owners:string[]}[];
 	pdf?: (file: string, signal: AbortSignal, page?: number) => AsyncIterable<PageImage>;
 	pages?: Map<string, PdfPage[]>;
 	highlight?: (source: string, language: string) => string;
@@ -357,7 +383,5 @@ export function renderArticle(note: Note, outputs: Snapshot['outputs'], rich?: R
 			}
 		}
 	}
-	const cover=rich?.covers?.get(note.path);
-	const banner=cover ? '<img class="note-cover" src="'+escapeHtml(relativeHref(from,cover))+'" alt="">' : '';
-	return (host && host !== 'Open Wiki.html' ? '' : properties(note)+banner) + md.renderer.render(tokens, md.options, env);
+	return (host && host !== 'Open Wiki.html' ? '' : properties(note)) + md.renderer.render(tokens, md.options, env);
 }

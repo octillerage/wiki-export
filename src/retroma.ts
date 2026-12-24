@@ -123,8 +123,8 @@ export function retromaReader() {
 		input.setAttribute('aria-label', 'PDF page');
 		function jump(n: number) {
 			const value = Math.min(panel.childElementCount, Math.max(1, Math.trunc(n) || 1));
-			const page = panel.children[value - 1];
-			if (page instanceof HTMLElement) panel.scrollTop = page.offsetTop;
+			const page = panel.querySelectorAll<HTMLImageElement>(':scope > img')[value - 1];
+			if (page) panel.scrollTop = page.offsetTop;
 			input.value = String(value);
 		}
 		function button(text: string, label: string, click: () => void) {
@@ -151,8 +151,8 @@ export function retromaReader() {
 		panel.addEventListener('scroll', () => {
 			if (document.activeElement === input) return;
 			let index = 0;
-			for (const item of Array.from(panel.children)) {
-				if (!(item instanceof panel.ownerDocument.defaultView!.HTMLElement) || item.offsetTop > panel.scrollTop + panel.clientHeight / 2) break;
+			for (const item of Array.from(panel.querySelectorAll<HTMLImageElement>(':scope > img'))) {
+				if (item.offsetTop > panel.scrollTop + panel.clientHeight / 2) break;
 				index++;
 			}
 			input.value = String(Math.max(1, index));

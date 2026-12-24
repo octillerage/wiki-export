@@ -20,7 +20,7 @@ export function localTexture(value: string, images: ReadonlyMap<string, string>)
 }
 
 export function captureTheme(doc: Document, images: ReadonlyMap<string, string> = new Map()) {
-	const probe = doc.createDocumentFragment().createDiv();
+	const probe = doc.body.createDiv();
 	probe.className = 'workspace-leaf-content';
 	probe.dataset.type = 'markdown';
 	probe.hidden = true;
@@ -38,12 +38,11 @@ export function captureTheme(doc: Document, images: ReadonlyMap<string, string> 
 	for (const tag of ['p','h1','h2','h3','h4','h5','h6','strong','em','ul','ol','li','pre','code','table','th','td','blockquote','img'] as const) {
 		samples.push(['main ' + tag, article.createEl(tag)]);
 	}
-		const pre = article.createEl('pre');
+	const pre = article.createEl('pre');
 	const code = pre.createEl('code');
 	for (const type of ['keyword','string','number','comment','operator','function','boolean','punctuation']) {
 		samples.push(['main .token.' + type, code.createSpan({ cls: 'token ' + type })]);
 	}
-	doc.body.appendChild(probe);
 	try {
 		const dark = doc.body.classList.contains('theme-dark');
 		let css = '\n:root{color-scheme:' + (dark ? 'dark' : 'light') + '}\n';

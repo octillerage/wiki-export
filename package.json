@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-wiki-export",
-	"version": "0.4.16",
+	"version": "0.4.17",
 	"description": "Export a vault as a searchable offline HTML wiki.",
 	"main": "main.js",
 	"type": "module",
@@ -26,7 +26,7 @@
 		"fflate": "0.7.5",
 		"globals": "^17.6.0",
 		"jiti": "^2.6.1",
-		"obsidian": "latest",
+		"obsidian": "1.16.0",
 		"playwright": "1.66.1",
 		"typescript": "^5.8.3",
 		"typescript-eslint": "^8.59.1"

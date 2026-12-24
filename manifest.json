@@ -1,9 +1,9 @@
 {
 	"id": "wiki-export",
 	"name": "Wiki Export",
-	"version": "0.4.16",
+	"version": "0.4.17",
 	"minAppVersion": "1.14.4",
-	"description": "Save a searchable offline wiki as a ZIP archive on Windows.",
+	"description": "Export a searchable offline wiki with vault colors or light and dark presets on Windows.",
 	"author": "octillerage",
 	"isDesktopOnly": true
 }

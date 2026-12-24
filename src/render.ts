@@ -18,6 +18,7 @@ export function renderDocument(title: string, articleHtml: string, navigation = 
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="x-dns-prefetch-control" content="off">
 <meta http-equiv="Content-Security-Policy" content="${csp}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${safe}</title>
@@ -72,7 +73,7 @@ function treeHtml(node: Folder, from: string, prefix = ''): string {
 	return '<ul>' + items.join('') + '</ul>';
 }
 
-function about(name:string, snapshot:Snapshot, info?: ExportInfo, profile?: RichContent['profile'], skipped:RichContent['skippedCovers']=[]) {
+function about(name:string, snapshot:Snapshot, info?: ExportInfo, profile?: RichContent['profile'], skipped:RichContent['onlineMedia']=[]) {
 
 	const list = (items: ExportInfo['core']) => items.length ? '<ul>' + items.map(item => {
 		const version = item.version ? ' ' + escapeHtml(item.version) : '';
@@ -95,8 +96,8 @@ ${date}
 <p>Use the sidebar to jump to a note, or open <strong>Advanced search</strong> to filter by folder and tag. Choose <strong>Graph</strong> to explore connections.</p>
 <p>This is a read-only snapshot. Keep the extracted folder together so links, images and downloads work offline.</p>
 <p class="wa-meta">${info?'Created with Obsidian '+e(info.obsidian)+' · ':' '}${version}${profile?' · Theme: '+e([profile.theme||'Default',profile.palette.Mode].filter(Boolean).join(' ')):''}</p></section>
-${skipped.length ? '<details class="wa-panel"><summary>Skipped online images · '+skipped.length+'</summary><p>These covers could not be included. The connection may have been offline, or the images may have moved or become unavailable. The original links require internet access.</p><ul>'+
-skipped.map(({url,owners})=>'<li>'+owners.map(path=>e(path.replace(/\.md$/i,''))).join(', ')+' — <a href="'+e(url)+'" target="_blank" rel="noopener noreferrer">View original image</a></li>').join('')+'</ul></details>' : ''}
+${skipped.length ? '<details class="wa-panel"><summary>Online media omitted · '+skipped.length+'</summary><p>Wiki Export works offline and does not download online media. Save a local copy in your vault and embed it to include it. Addresses below omit credentials, queries and fragments.</p><ul>'+
+skipped.map(({url,owners})=>'<li>'+owners.map(path=>e(path.replace(/\.md$/i,''))).join(', ')+' — <code>'+e(url)+'</code></li>').join('')+'</ul></details>' : ''}
 <!--wiki-storage-->
 ${settings?'<details class="wa-panel"><summary>Appearance, plugins and vault settings</summary>'+settings+'</details>':''}
 ${tools}`;
@@ -117,7 +118,7 @@ export function* renderPages(snapshot: Snapshot, name = 'Documentation', nonce =
 		const showFiles=!home && snapshot.notes.every(note=>rich?.drawings?.has(note.path));
 		if (!showFiles) yield { path: entry, html: renderDocument(home ? title(home.path) : name, content, nav, entry, nonce, name, home?.path) };
 		yield { path: 'Search.html', html: renderDocument('Advanced search', searchMarkup, '', 'Search.html', nonce, name) };
-		yield { path: 'About.html', html: renderDocument('About this wiki', about(name,snapshot,rich?.info,rich?.profile,rich?.skippedCovers), nav, 'About.html', nonce, name) };
+		yield { path: 'About.html', html: renderDocument('About this wiki', about(name,snapshot,rich?.info,rich?.profile,rich?.onlineMedia), nav, 'About.html', nonce, name) };
 		const referenced = new Set(snapshot.notes.flatMap(note=>note.references.map(ref=>ref.target)));
 		const entries:string[] = [];
 		const standalone:string[] = [];

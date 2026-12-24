@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.17
+
+- Export without requesting online covers or embedded media. A nonblocking notice appears during export. About this wiki lists omitted media and the notes that reference it.
+- Use local drawing fallbacks for detected external resources. Preserve external links for readers to open manually.
+- Make homepage, export and appearance controls searchable in Obsidian. Improve PDF navigation across windows.
+
 ## 0.4.16
 
 - Update KaTeX and markdown-it to patched releases. Respect custom configuration folders and improve window compatibility.

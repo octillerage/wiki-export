@@ -78,17 +78,37 @@ function shape(s: Shape, files: Record<string, { dataURL?: string }>) {
 	return open + body + '</g>';
 }
 
+function sceneJson(source:string) {
+	const text=source.replace(/^\uFEFF/,'');
+	const normalized = text.trimStart().startsWith('{') ? text : text.split(/^#{1,3}\s+Drawing\s*$/im).pop()!.replaceAll('\x60\x60\x60', '~~~');
+	const block = /~~~(compressed-json|json)[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*~~~/i.exec(normalized);
+	let json = block?.[2] ?? normalized;
+	if (block?.[1]?.toLowerCase() === 'compressed-json') {
+		if (json.length > 8_000_000) return '';
+		json = LZString.decompressFromBase64(json.replace(/\s/g, ''));
+	}
+	if (!json || json.length > 32_000_000) return '';
+	return json;
+}
+
+// A third-party renderer can resolve remote references before we see its SVG.
+// Inspect compressed scenes too. If uncertain, use the local fallback.
+export function localScene(source:string) {
+	try {
+		const json=sceneJson(source);
+		if (!json) return false;
+		const scene=JSON.parse(json) as Record<string,unknown>;
+		// Excalidraw writes the editor website as metadata, not a resource.
+		delete scene.source;
+		const header=source.trimStart().startsWith('{')?'':source.split(/^#{1,3}\s+Drawing\s*$/im)[0]??'';
+		return !/(?:https?:|ftp:|["'\s(]\/\/|@import|url\s*\()/i.test(header+JSON.stringify(scene));
+	} catch { return false; }
+}
+
 export function drawingSvg(source: string, images:Record<string,{dataURL:string}>={}) {
 	try {
-		const text=source.replace(/^\uFEFF/,'');
-		const normalized = text.trimStart().startsWith('{') ? text : text.split(/^#{1,3}\s+Drawing\s*$/im).pop()!.replaceAll('\x60\x60\x60', '~~~');
-		const block = /~~~(compressed-json|json)[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*~~~/i.exec(normalized);
-		let json = block?.[2] ?? normalized;
-		if (block?.[1]?.toLowerCase() === 'compressed-json') {
-			if (json.length > 8_000_000) return '';
-			json = LZString.decompressFromBase64(json.replace(/\s/g, ''));
-		}
-		if (!json || json.length > 32_000_000) return '';
+		const json=sceneJson(source);
+		if (!json) return '';
 		const scene = JSON.parse(json) as { elements: Shape[]; files?: Record<string,{dataURL?:string}>; appState?: { viewBackgroundColor?: string } };
 		if (!Array.isArray(scene.elements) || scene.elements.length > 10000) return '';
 		const files={...scene.files,...images};

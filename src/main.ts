@@ -1,4 +1,4 @@
-import { loadCover } from './covers.ts';
+import { onlineMedia } from './markdown.ts';
 import { diskMedia } from './media.ts';
 import { nativeExporter } from './excalidraw.ts';
 import { ExportDialog } from './export-dialog.ts';
@@ -30,7 +30,7 @@ function savedHome(app: App) {
 	return typeof path === 'string' ? path : undefined;
 }
 
-function addHomepage(container: HTMLElement, app: App) {
+function addHomepage(setting: Setting, app: App) {
 	const { vault, metadataCache } = app;
 	const notes = vault.getMarkdownFiles().map(file => ({
 		path: file.path, metadata: metadataCache.getFileCache(file),
@@ -39,7 +39,6 @@ function addHomepage(container: HTMLElement, app: App) {
 	const paths = notes.map(note => note.path).sort();
 	const saved = savedHome(app);
 	let chosen = saved && paths.includes(saved) ? saved : '';
-	const setting = new Setting(container).setName('Homepage');
 	const describe = () => {
 		setting.setDesc(chosen ? 'Custom homepage. Clear to use automatic detection.' :
 			automatic ? 'Detected automatically. Type to choose another note.' : 'No home note found. Choose a note or leave blank to start with search.');
@@ -99,24 +98,27 @@ export default class WikiExportPlugin extends Plugin {
 		const start = () => { void this.runExport(); };
 		this.addCommand({ id: 'export-vault', name: 'Export Wiki', callback: start });
 		this.addSettingTab(new class extends PluginSettingTab {
-			display() {
-				this.containerEl.empty();
-				addHomepage(this.containerEl, this.app);
-				new Setting(this.containerEl)
-					.setName('Wiki Export v' + version)
-					.setDesc('Includes standalone files, even if no note links to them. Wiki Export automatically downloads any Templater covers from images.unsplash.com for offline viewing. Unavailable covers are skipped. Review vault contents before sharing.')
-					.addButton(button => button.setButtonText('Export Wiki').setClass('we-export-button').setTooltip('Unga Bunga Make Wiki').setCta().onClick(start));
-				const picker=new Setting(this.containerEl)
-					.setName('Wiki appearance')
-					.setDesc('Current vault follows Obsidian. Presets replace vault styling for this session only.');
-				const preview=this.containerEl.createEl('iframe',{cls:'we-appearance-preview',attr:{sandbox:'',title:'Wiki appearance preview'}});
+			getSettingDefinitions() {
+				return [
+					{name:'Homepage',render:(row:Setting)=>addHomepage(row,this.app)},
+					{name:'Wiki Export v'+version,aliases:['Export Wiki','ZIP'],
+						desc:'Includes standalone files. Export runs offline. Online media is skipped and listed by note in About this wiki. Review vault contents before sharing.',
+						render:(row:Setting)=>{ row.addButton(button=>button.setButtonText('Export Wiki').setClass('we-export-button').setCta().onClick(start)); }},
+					{name:'Wiki appearance',desc:'Current vault follows Obsidian. Wiki Light and Wiki Dark replace vault styling for this session only.',
+						render:(row:Setting)=>this.appearanceRow(row)},
+				];
+			}
+			private appearanceRow(picker:Setting) {
+				const extra=picker.settingEl.createDiv();
+				picker.settingEl.after(extra);
+				const preview=extra.createEl('iframe',{cls:'we-appearance-preview',attr:{sandbox:'',title:'Wiki appearance preview'}});
 				preview.hidden=true;
-				const sample=this.containerEl.createEl('details',{cls:'we-style-sample'});
+				const sample=extra.createEl('details',{cls:'we-style-sample'});
 				sample.createEl('summary',{text:'Show sample style'});
 				sample.createEl('p',{text:'Wiki Light CSS for the exported wiki'});
 				sample.createEl('pre').createEl('code',{text:wikiLight.trim()});
 				function refresh() {
-					preview.srcdoc=sampleHtml(appearanceCss(appearance.choice,document));
+					preview.srcdoc=sampleHtml(appearanceCss(appearance.choice,preview.ownerDocument));
 				}
 				picker.addDropdown(menu=>menu.addOptions(appearances).setValue(appearance.choice).onChange(value=>{
 					if (value==='vault' || value==='light' || value==='dark') appearance.choice=value;
@@ -127,6 +129,7 @@ export default class WikiExportPlugin extends Plugin {
 					if (preview.hidden) preview.removeAttribute('srcdoc');
 					else refresh();
 				}));
+				return ()=>extra.remove();
 			}
 		}(this.app, this));
 	}
@@ -215,6 +218,8 @@ export default class WikiExportPlugin extends Plugin {
 		}
 		if (total>1024**3 || largest>100*1024**2) progress?.showLargeExport(total);
 		signal.throwIfAborted();
+		const skipped=onlineMedia(snapshot.notes);
+		if (skipped.length) progress?.showOnlineWarning(skipped.length);
 		progress?.prepare(snapshot.notes.length,snapshot.attachments.length,[...weights.values()].reduce((a,b)=>a+b,0));
 		const meter=progress ? packingMeter(weights,data=>progress.update(data)) : undefined;
 		const images = new Map<string, string>();
@@ -234,13 +239,12 @@ export default class WikiExportPlugin extends Plugin {
 		}
 		rich.renderDrawing=nativeExporter(this.app);
 		rich.drawingWarnings=[];
-		rich.loadCover=loadCover;
-		rich.skippedCovers=[];
+		rich.onlineMedia=skipped;
 		rich.info = exportInfo(this.app, this.manifest, apiVersion, savedHome(this.app));
 		rich.profile = await vaultProfile(root, vault.configDir, rich.info, samplePalette(document));
 		signal.throwIfAborted();
 		meter?.start('Checking destination');
 		const target = await exportZip(root, destination, snapshot, vault.getName(), css, signal, rich, meter, selection);
-		return { target, skipped:rich.skippedCovers.length, count: snapshot.notes.length, drawingWarnings:rich.drawingWarnings, warnings: snapshot.warnings };
+		return { target, skipped:skipped.length, count: snapshot.notes.length, drawingWarnings:rich.drawingWarnings, warnings: snapshot.warnings };
 	}
 }

@@ -4,7 +4,7 @@
 
 **[Download latest here](https://github.com/octillerage/wiki-export/releases/latest/download/wiki-export.zip)** · [All releases](https://github.com/octillerage/wiki-export/releases) · [Installation guide](#install)
 
-**Turn an Obsidian vault into a searchable wiki that opens offline.** Send one ZIP. Your reader extracts it and opens **Open Wiki.html** in a browser. They can follow links, preview PDFs and explore the graph without installing Obsidian or running a server.
+**Turn an Obsidian vault into a searchable wiki that opens offline.** Use your vault colors and typography, Retroma styling, or the Wiki Light and Wiki Dark presets. Send one ZIP. Your reader extracts it and opens **Open Wiki.html** in a browser. They can follow links, preview PDFs and explore the graph without installing Obsidian or running a server.
 
 **Windows desktop** · **Obsidian 1.14.4+** · **[v0.4.16](https://github.com/octillerage/wiki-export/releases/tag/0.4.16)**
 
@@ -41,9 +41,9 @@ Extract the entire ZIP into a new folder and open **Open Wiki.html**. To share t
 > [!IMPORTANT]
 > **Review the export before sharing.** The homepage only sets the starting page. Other notes and standalone files, including documents ignored by Obsidian, can be included. **About this wiki** also lists installed plugins, versions and selected settings. For a limited audience, export from a separate vault containing only material you want to share.
 
-## See what’s new in 0.4.16
+## Preview of 0.4.17
 
-Offline downloads now use isolated save pages. **Show in folder** uses Windows directly. If Explorer opens in the background, check the taskbar. This release also updates the math and Markdown libraries.
+Exports skip online media without contacting image hosts. The progress dialog tells you when this happens. Check **About this wiki** for the affected notes. Search Obsidian settings for Homepage, Wiki Export or Wiki appearance.
 
 [Full release notes](https://github.com/octillerage/wiki-export/releases/tag/0.4.16) · [Search](#advanced-search) · [Graph](#explore-the-graph) · [Supported themes](#supported-themes)
 
@@ -90,7 +90,7 @@ Larger dots have more connections. Select a note in the list or click a dot, the
 - **Rich notes** — Read callouts, checklists and equations alongside images, drawings and PDFs.
 - **Appearance** — Keep sampled colors and typography. Theme details and dynamic plugin views can differ from Obsidian.
 
-Wiki Export automatically requests supported Templater cover photos from images.unsplash.com during export. If offline, the export continues. **Skipped online images** lists unavailable covers and their original links when needed.
+**Online media omitted** in **About this wiki** lists remote embeds and the notes that use them. Save images in the vault and embed those files to include them offline.
 
 Open **About this wiki** to see note and attachment counts, theme and color scheme. Expand **Storage and largest files** to see how much space previews and offline downloads use.
 
@@ -98,7 +98,7 @@ Open **About this wiki** to see note and attachment counts, theme and color sche
 
 Export runs on Windows desktop. The plugin reads notes, attachments and selected vault and plugin settings, including standalone files discovered in vault folders. It uses direct filesystem access to stream large files, check paths and write a temporary archive beside the ZIP destination you choose. It can replace the destination after confirmation. **Show in folder** asks Windows to select the saved ZIP. Windows may reuse an existing Explorer window.
 
-Supported Templater cover images are requested from images.unsplash.com during export. These requests send the photo identifier and image options to Unsplash. No upload of the vault or ZIP is needed. Without a connection, unavailable covers are skipped. The extracted wiki works locally. Following external links requires a connection.
+Starting with 0.4.17, Wiki Export makes no web requests for covers or media. Export continues when online embeds are detected. Readers can still choose to open external links. Version 0.4.16 requests supported online covers.
 
 **Current vault** samples the active theme. Homepage detection, plugin information and native Excalidraw previews can use optional plugin integrations and depend on what the installed versions expose. Review **Files** and **About this wiki** before sharing.
 
