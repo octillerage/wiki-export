@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.16 — review candidate
+## 0.4.16
 
 - Update KaTeX and markdown-it to patched releases. Respect custom configuration folders and improve window compatibility.
 - Show a taskbar hint after Show in folder if Explorer is behind another window.

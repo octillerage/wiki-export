@@ -6,7 +6,7 @@
 
 **Turn an Obsidian vault into a searchable wiki that opens offline.** Send one ZIP. Your reader extracts it and opens **Open Wiki.html** in a browser. They can follow links, preview PDFs and explore the graph without installing Obsidian or running a server.
 
-**Windows desktop** · **Obsidian 1.14.4+** · **[v0.4.15](https://github.com/octillerage/wiki-export/releases/tag/0.4.15)**
+**Windows desktop** · **Obsidian 1.14.4+** · **[v0.4.16](https://github.com/octillerage/wiki-export/releases/tag/0.4.16)**
 
 ## Install
 
@@ -41,9 +41,11 @@ Extract the entire ZIP into a new folder and open **Open Wiki.html**. To share t
 > [!IMPORTANT]
 > **Review the export before sharing.** The homepage only sets the starting page. Other notes and standalone files, including documents ignored by Obsidian, can be included. **About this wiki** also lists installed plugins, versions and selected settings. For a limited audience, export from a separate vault containing only material you want to share.
 
-## See what’s new in 0.4.15
+## See what’s new in 0.4.16
 
-[Full release notes](https://github.com/octillerage/wiki-export/releases/tag/0.4.15) · [Search](#advanced-search) · [Graph](#explore-the-graph) · [Supported themes](#supported-themes)
+Offline downloads now use isolated save pages. **Show in folder** uses Windows directly. If Explorer opens in the background, check the taskbar. This release also updates the math and Markdown libraries.
+
+[Full release notes](https://github.com/octillerage/wiki-export/releases/tag/0.4.16) · [Search](#advanced-search) · [Graph](#explore-the-graph) · [Supported themes](#supported-themes)
 
 ### Wiki Light and Wiki Dark
 
