@@ -5,6 +5,7 @@ export interface PackingUpdate {
 	fraction: number;
 	size: number;
 	file: string;
+	current?: {done:number; total:number};
 }
 
 // Include a per-page allowance for navigation and the extra offline download payload.
@@ -20,6 +21,16 @@ export function packingMeter(weights: Map<string, number>, report: (update: Pack
 	}
 	return {
 		start(file: string) { emit('packing',file,0); },
+		partial(path:string,written:number,done:number,length:number) {
+			const weight=weights.get(path);
+			if(!weight||length<=0) return;
+			const part=Math.min(1,done/length);
+			const left=remaining-weight*part;
+			bytes=written;
+			const value=.9*(.65*(1-left/planned)+.35*(1-(weights.size-part)/total));
+			fraction=Math.max(fraction,value);
+			report({phase:'packing',file:path,fraction,bytes,size:bytes+left,completed:total-weights.size,current:{done,total:length}});
+		},
 		entry(path: string, written: number, finished = false) {
 			bytes = written;
 			if (finished) {

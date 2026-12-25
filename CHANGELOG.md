@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.24
+
+- Large attachments show live byte counts, progress and updated time estimates during packing. ZIP checksums now process four bytes per iteration.
+
 ## 0.4.23
 
 - Replaced fetch with local app:// file reads for large attachments. Supports byte ranges and full browser-backed files, with cancellation and size checks. No attachment picker or internet connection required.

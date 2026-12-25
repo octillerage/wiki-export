@@ -175,7 +175,7 @@ export class ExportDialog extends Modal {
 		this.percent.setText(pct+'%');
 		this.files.setText(data.completed.toLocaleString()+' / '+this.total.toLocaleString());
 		this.task.setText({packing:'Packing wiki',checking:'Checking archive',saving:'Saving wiki'}[data.phase]);
-		this.detail.setText(data.file || (data.phase==='checking'?'Verifying ZIP contents':'Checking destination'));
+		this.detail.setText(data.current ? formatSize(data.current.done)+' / '+formatSize(data.current.total)+' · '+data.file : data.file || (data.phase==='checking'?'Verifying ZIP contents':'Checking destination'));
 		this.size.setText((data.phase==='packing'?'≈ ':'')+formatSize(data.size));
 		const elapsed=(now-this.started)/1000;
 		if (data.phase==='saving') this.time.setText('Finishing…');

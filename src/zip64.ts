@@ -5,6 +5,20 @@ const crcTable=Uint32Array.from({length:256},(_,i)=>{
 	for(let j=0;j<8;j++) value=(value>>>1)^((value&1)?0xedb88320:0);
 	return value;
 });
+// Fold four bytes per iteration for large media without copying or assuming alignment.
+function nextTable(table:Uint32Array) {
+	return table.map(value=>(value>>>8)^crcTable[value&255]!);
+}
+const second=nextTable(crcTable),third=nextTable(second),fourth=nextTable(third);
+function updateCrc(crc:number,data:Uint8Array) {
+	let i=0;
+	for(;i+3<data.length;i+=4) {
+		crc=fourth[(crc^data[i]!)&255]!^third[((crc>>>8)^data[i+1]!)&255]!^
+			second[((crc>>>16)^data[i+2]!)&255]!^crcTable[(crc>>>24)^data[i+3]!]!;
+	}
+	for(;i<data.length;i++) crc=(crc>>>8)^crcTable[(crc^data[i]!)&255]!;
+	return crc;
+}
 const limit=0xffffffff;
 const u16=(n:number)=>[n&255,(n>>>8)&255];
 const u32=(n:number)=>[...u16(n),...u16(n>>>16)];
@@ -52,7 +66,7 @@ export class Archive {
 				if(next.done){control.close();return;}
 				const data=next.value;
 				bytes+=data.length;
-				for(let i=0;i<data.length;i++) crc=(crc>>>8)^crcTable[(crc^data[i]!)&255]!;
+				crc=updateCrc(crc,data);
 				control.enqueue(data.buffer instanceof ArrayBuffer ? data as Uint8Array<ArrayBuffer> : data.slice());
 			},
 			async cancel(){await iterator.return?.();}

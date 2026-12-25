@@ -119,15 +119,24 @@ export async function browserZip(adapter:DataAdapter,handle:Handle|undefined,sna
 		signal.throwIfAborted();
 		const data=typeof content==='string'?encoder.encode(content):content;
 		async function* chunks() {
+			let done=0,nextUpdate=0;
 			for await (const bytes of data instanceof Uint8Array?[data]:data) {
-				for(let pos=0;pos<bytes.length;pos+=524288) yield bytes.subarray(pos,pos+524288);
+				for(let pos=0;pos<bytes.length;pos+=524288) {
+					const block=bytes.subarray(pos,pos+524288);
+					yield block;
+					done+=block.length;
+					if(meter&&path&&size&&size>100*1024**2&&Date.now()>=nextUpdate) {
+						meter.partial(entry,progress.bytesWritten,done,size);
+						nextUpdate=Date.now()+125;
+					}
+				}
 			}
 		}
 		const path=data instanceof Uint8Array?undefined:sourceSizes.get(data);
 		const size=data instanceof Uint8Array?data.length:path?(await stat(path)).size:undefined;
 		const bytes=await zip.add(entry,chunks(),compress,size,signal);
 		storage.record(entry,owner,bytes,extra);
-		meter?.entry(entry,progress.bytesWritten,entry.startsWith('pages/'));
+		if(!path) meter?.entry(entry,progress.bytesWritten,entry.startsWith('pages/'));
 	}
 	try {
 		await pack({resolve:path=>{outputPath(path);return Promise.resolve(path);},read,stat,stream},add,storage,progress,snapshot,name,css,signal,rich,meter);
