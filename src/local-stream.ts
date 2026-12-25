@@ -8,7 +8,21 @@ export async function* localStream(resource:string,path:string,size:number,signa
 	while(offset<size) {
 		signal.throwIfAborted();
 		const end=Math.min(offset+8*1024**2,size)-1;
-		const part=await readLocalPart(url,offset,end,size,signal);
+		let part:Blob;
+		try {
+			part=await readLocalPart(url,offset,end,size,signal,true);
+		} catch(error) {
+			signal.throwIfAborted();
+			// A desktop handler can hide range headers. Retry once without Range,
+			// then slice the validated whole Blob from the next unread byte.
+			try {
+				const whole=await readLocalPart(url,0,size-1,size,signal,false);
+				part=whole.slice(offset);
+			} catch(retry) {
+				signal.throwIfAborted();
+				throw new Error('Range read: '+String(error)+'; whole file: '+String(retry));
+			}
+		}
 		// Some desktop handlers return the entire file as a browser-backed Blob.
 		for(let pos=0;pos<part.size;pos+=1048576) {
 			signal.throwIfAborted();
@@ -20,11 +34,11 @@ export async function* localStream(resource:string,path:string,size:number,signa
 	}
 }
 
-async function readLocalPart(url:URL,start:number,end:number,size:number,signal:AbortSignal):Promise<Blob> {
+async function readLocalPart(url:URL,start:number,end:number,size:number,signal:AbortSignal,ranged:boolean):Promise<Blob> {
 	const request=new XMLHttpRequest();
 	request.open('GET',url.href);
 	request.responseType='blob';
-	request.setRequestHeader('Range','bytes='+start+'-'+end);
+	if(ranged) request.setRequestHeader('Range','bytes='+start+'-'+end);
 	const abort=()=>request.abort();
 	signal.addEventListener('abort',abort,{once:true});
 	try {
@@ -33,11 +47,13 @@ async function readLocalPart(url:URL,start:number,end:number,size:number,signal:
 			request.onerror=()=>reject(new Error('Local resource unavailable'));
 			request.onload=()=>{
 				const data:unknown=request.response;
-				const full=request.status===200&&start===0;
+				const received=request.responseURL?new URL(request.responseURL,url):url;
+				const sameFile=received.protocol===url.protocol&&received.host===url.host&&received.pathname===url.pathname;
+				const full=(request.status===200||request.status===206)&&start===0&&data instanceof Blob&&data.size===size;
 				const partial=request.status===206&&request.getResponseHeader('Content-Range')==='bytes '+start+'-'+end+'/'+size;
-				if((request.responseURL&&request.responseURL!==url.href)||(!full&&!partial)||
+				if(!sameFile||(!full&&!partial)||
 					!(data instanceof Blob)||data.size!==(full?size:end-start+1)) {
-					reject(new Error('Unexpected local file response'));
+					reject(new Error('Status '+request.status+', received '+(data instanceof Blob?data.size:'unknown')+' bytes, expected '+(end-start+1)+', range '+(request.getResponseHeader('Content-Range')??'unavailable')+(sameFile?'':' (path changed)')));
 					return;
 				}
 				resolve(data);

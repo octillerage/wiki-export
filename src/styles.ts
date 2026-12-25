@@ -32,7 +32,7 @@ body > header.wiki-header > a:first-child {justify-self:center;max-width:95%;fon
 .layout > main > blockquote.callout {width:100%;margin-inline:auto;margin-block:.4rem;padding:.7em 1em}
 .layout > main > blockquote.callout > :first-child {margin-top:0}
 .layout > main > blockquote.callout > :last-child {margin-bottom:0}
-main > video { display:block;aspect-ratio:auto 16 / 9;object-fit:contain;background:#000;height:auto }
+main > video, main video.note-video { display:block;aspect-ratio:auto 16 / 9;object-fit:contain;background:#000;height:auto }
 main > .files-help {font-size:.9em;opacity:.8;margin-top:-.4rem}
 #page-panel { position:sticky; top:calc(var(--wiki-bar,5rem) + 1rem); align-self:flex-start; flex:0 0 min(23%,19rem); min-width:0; max-height:calc(100dvh - var(--wiki-bar,5rem) - 2rem); display:flex; flex-direction:column; gap:.75rem; padding:.5rem }
 .page-controls,#page-results {min-width:0;padding:0}

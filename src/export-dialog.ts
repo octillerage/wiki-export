@@ -1,5 +1,11 @@
+import { checkSavedZip } from './saved-zip.ts';
 import { Modal, type App } from 'obsidian';
 import type { PackingUpdate } from './progress.ts';
+
+function duration(seconds:number) {
+	const n=Math.max(0,Math.round(seconds));
+	return (n>=3600?Math.floor(n/3600)+'h ':'')+(n>=60?Math.floor(n/60)%60+'m ':'')+n%60+'s';
+}
 
 function formatSize(bytes:number) {
 	const unit = Math.min(4,Math.floor(Math.log(Math.max(1,bytes))/Math.log(1024)));
@@ -15,11 +21,18 @@ export class ExportDialog extends Modal {
 	private readonly stats = this.contentEl.createDiv({cls:'we-stats'});
 	private readonly files = this.metric('Files packed');
 	private readonly size = this.metric('Estimated ZIP');
-	private readonly time = this.metric('Time left');
+	private readonly time = this.metric('Packing time left');
 	private readonly actions = this.contentEl.createDiv({cls:'modal-button-container'});
 	private readonly cancel = this.actions.createEl('button',{text:'Cancel export'});
 	private total = 0;
-	private started = 0;
+	private readonly started=performance.now();
+	private readonly elapsedTime=this.metric('Elapsed');
+	private timer?:number;
+	private currentFile='';
+	private fileStart=0;
+	private firstBytes=0;
+	private pdfStart=0;
+	private pdfFile='';
 	private last = 0;
 	private done = false;
 	private readonly closeButton:HTMLElement|null;
@@ -34,7 +47,9 @@ export class ExportDialog extends Modal {
 
 	constructor(app:App, private control:AbortController) {
 		super(app);
-		this.setTitle('Export wiki');
+		this.setTitle('Step 1 of 2 · pack the wiki');
+		this.elapsedTime.setText(duration(0));
+		this.timer=window.setInterval(()=>this.elapsedTime.setText(duration((performance.now()-this.started)/1000)),1000);
 		this.modalEl.addClass('wiki-export-progress');
 		this.task.setText('Reading notes…');
 		this.cancel.onclick=()=>this.stop();
@@ -82,6 +97,7 @@ export class ExportDialog extends Modal {
 	}
 
 	private finish(title:string) {
+		window.clearInterval(this.timer);
 		this.done=true;
 		this.closeButton?.setAttribute('aria-label','Close');
 		this.onlineNotice?.remove();
@@ -94,18 +110,52 @@ export class ExportDialog extends Modal {
 	}
 
 	complete(result:{target:string;mode?:string;cleanup?:()=>Promise<void>;blob?:Blob;skipped?:number;count:number;drawingWarnings?:string[];warnings:{sourcePath:string;link:string}[]},bytes?:number) {
-		this.finish(result.blob?'ZIP ready':'Export complete');
-		this.percent.setText('100%');
+		this.finish(result.blob?'Step 2 of 2 · Save the ZIP':'Export complete');
+		this.percent.setText(result.blob?'':'100%');
 		this.bar.value=100;
-		this.task.setText(result.blob?'Download requested':'Wiki saved');
+		if(result.blob) this.bar.remove();
+		this.task.setText(result.blob?'Packing complete · Download requested':'Wiki saved');
 		this.detail.addClass('we-result');
 		this.detail.setText((result.mode??'ZIP')+' · '+result.target);
 		this.stats.empty();
+		this.metric('Packing time').setText(duration((performance.now()-this.started)/1000));
 		this.metric('Notes exported').setText(result.count.toLocaleString());
 		this.metric('ZIP size').setText(bytes===undefined?'Unavailable':formatSize(bytes));
 		this.metric('Unresolved links').setText(result.warnings.length.toLocaleString());
 		const info=this.contentEl.createDiv({cls:'we-info'});
 		this.actions.before(info);
+		if(result.blob) {
+			const notice=info.createDiv({cls:'we-download-status'});
+			const original=result.blob;
+			notice.setAttribute('role','status');
+			const title=notice.createEl('strong');
+			const status=notice.createDiv();
+			const reset=()=>{
+				notice.removeClass('we-verified');
+				title.setText('Wait before extracting');
+				status.setText('The file may still be growing. Keep this window open and check the saved file before extracting.');
+			};
+			reset();
+			notice.createDiv({text:'Expected size · '+original.size.toLocaleString()+' bytes'});
+			const input=this.actions.createEl('input',{type:'file',attr:{accept:'.zip',hidden:''}});
+			const check=this.actions.createEl('button',{text:'Check saved zip',cls:'mod-cta'});
+			check.onclick=()=>{input.value='';input.click();};
+			input.onchange=()=>{
+				const file=input.files?.[0];
+				if(!file) return;
+				reset();
+				check.disabled=true;
+				title.setText('Checking saved zip…');
+				status.setText(file.name);
+				void checkSavedZip(file,original).catch(()=>'Cannot read the file yet. Wait for Windows to finish saving and try again.').then(issue=>{
+					check.disabled=false;
+					if(!issue) notice.addClass('we-verified');
+					title.setText(issue?'Download unconfirmed':'Ready to extract');
+					status.setText(issue||file.name+' · Size and ZIP ending match.');
+				});
+			};
+			this.resetDownload=reset;
+		}
 		if (result.skipped) info.createEl('p',{text:result.skipped+' online media source'+(result.skipped===1?'':'s')+' skipped. See About this wiki for details.'});
 		if (result.drawingWarnings?.length) {
 			const report=info.createEl('details');
@@ -122,17 +172,20 @@ export class ExportDialog extends Modal {
 			}
 			if (result.warnings.length>100) details.createDiv({text:'Showing the first 100 links.'});
 		}
-		info.createDiv({text:result.blob?'Check Downloads or the folder you chose. If the download did not start, use Download again.':'Saved in the folder you chose in the Save dialog. The full path is unavailable.'});
+		info.createDiv({text:result.blob?'Only use Download again if the first download did not start.':'Saved in the folder you chose in the Save dialog. The full path is unavailable.'});
 		info.createDiv({text:'Extract the ZIP, then open Open Wiki.html.'});
 		if(result.blob) {
 			const url=URL.createObjectURL(result.blob);
-			info.createEl('p',{text:'Save the ZIP outside your vault.'});
-			const retry=this.actions.createEl('a',{text:'Download again',cls:'mod-cta',attr:{href:url,download:result.target}});
+			info.createEl('p',{text:'Save the file outside your vault.'});
+			const link=this.actions.createEl('a',{attr:{href:url,download:result.target,hidden:''}});
+			const retry=this.actions.createEl('button',{text:'Download again'});
+			retry.onclick=()=>{this.resetDownload?.();link.click();};
 			this.download=url;
 			this.cleanup=result.cleanup;
-			retry.click();
+			link.click();
 		}
 	}
+	private resetDownload?:()=>void;
 	private download?:string;
 	private cleanup?:()=>Promise<void>;
 
@@ -167,21 +220,41 @@ export class ExportDialog extends Modal {
 	update(data:PackingUpdate) {
 		if (this.control.signal.aborted) return;
 		const now=performance.now();
-		if (!this.started) this.started=now;
+		if(data.preview&&(data.file!==this.pdfFile||data.preview.page===1)) {
+			this.pdfFile=data.file;
+			this.pdfStart=now;
+		}
+		if(data.current&&this.currentFile!==data.file) {
+			this.currentFile=data.file;
+			this.fileStart=now;
+			this.firstBytes=data.current.done;
+		}
 		if (now-this.last<100 && data.phase==='packing' && data.completed<this.total && this.last) return;
 		this.last=now;
 		const pct=Math.floor(data.fraction*100);
 		this.bar.value=pct;
 		this.percent.setText(pct+'%');
 		this.files.setText(data.completed.toLocaleString()+' / '+this.total.toLocaleString());
-		this.task.setText({packing:'Packing wiki',checking:'Checking archive',saving:'Saving wiki'}[data.phase]);
-		this.detail.setText(data.current ? formatSize(data.current.done)+' / '+formatSize(data.current.total)+' · '+data.file : data.file || (data.phase==='checking'?'Verifying ZIP contents':'Checking destination'));
-		this.size.setText((data.phase==='packing'?'≈ ':'')+formatSize(data.size));
 		const elapsed=(now-this.started)/1000;
-		if (data.phase==='saving') this.time.setText('Finishing…');
-		else if (elapsed>=1 && data.fraction>0) {
-			const left=Math.ceil(elapsed*(1-data.fraction)/data.fraction);
-			this.time.setText(left<5?'Under 5s':left<60?'≈ '+left+'s':'≈ '+Math.floor(left/60)+'m '+left%60+'s');
+		let fileLeft=0;
+		if(data.current&&data.current.done>this.firstBytes) {
+			fileLeft=(now-this.fileStart)/1000*(data.current.total-data.current.done)/(data.current.done-this.firstBytes);
 		}
+		if(data.preview?.count&&data.preview.page>1) fileLeft=(now-this.pdfStart)/1000*(data.preview.count-data.preview.page)/(data.preview.page-1);
+		if(data.fraction>0&&elapsed>=1) {
+			const left=Math.max(fileLeft,elapsed*(1-data.fraction)/data.fraction);
+			this.time.setText('≈ '+duration(left));
+		}
+		if(data.preview) {
+			const {page,count}=data.preview;
+			this.task.setText('PDF preview · Page '+page+(count?' of '+count:''));
+			this.detail.setText((fileLeft>0?'This PDF ≈ '+duration(fileLeft)+' left · ':'')+data.file);
+			this.size.setText('≈ '+formatSize(data.size));
+			return;
+		}
+		this.task.setText({packing:'Packing wiki',checking:'Checking archive',saving:'Finalizing ZIP'}[data.phase]);
+		this.detail.setText(data.current ? (fileLeft>0?'This file ≈ '+duration(fileLeft)+' left · ':'')+formatSize(data.current.done)+' / '+formatSize(data.current.total)+' · '+data.file : data.file || (data.phase==='checking'?'Verifying ZIP contents':'Writing the ZIP directory and closing the archive…'));
+		this.size.setText((data.phase==='packing'?'≈ ':'')+formatSize(data.size));
+		if (data.phase==='saving') this.time.setText('Finishing…');
 	}
 }

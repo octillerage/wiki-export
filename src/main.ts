@@ -1,5 +1,5 @@
 import { onlineMedia } from './markdown.ts';
-import { browserZip, chooseZip } from './browser-zip.ts';
+import { browserZip, type chooseZip } from './browser-zip.ts';
 import { nativeExporter } from './excalidraw.ts';
 import { ExportDialog } from './export-dialog.ts';
 import { packingMeter } from './progress.ts';
@@ -87,14 +87,14 @@ export default class WikiExportPlugin extends Plugin {
 		const version = this.manifest.version;
 		const appearance=this.appearance;
 		const start = () => { void this.runExport(); };
-		this.addCommand({ id: 'export-vault', name: 'Export Wiki', callback: start });
+		this.addCommand({ id: 'export-vault', name: 'Export wiki', callback: start });
 		this.addSettingTab(new class extends PluginSettingTab {
 			getSettingDefinitions() {
 				return [
 					{name:'Homepage',render:(row:Setting)=>addHomepage(row,this.app)},
-					{name:'Wiki Export v'+version,aliases:['Export Wiki','ZIP'],
+					{name:'Wiki Export v'+version,aliases:['Export wiki','ZIP'],
 						desc:'Save the ZIP outside your vault. Includes standalone files. Export runs offline. Online media is skipped and listed by note in About this wiki. Review vault contents before sharing.',
-						render:(row:Setting)=>{ row.addButton(button=>button.setButtonText('Export Wiki').setClass('we-export-button').setCta().onClick(start)); }},
+						render:(row:Setting)=>{ row.addButton(button=>button.setButtonText('Export wiki').setClass('we-export-button').setCta().onClick(start)); }},
 					{name:'Wiki appearance',desc:'Current vault follows Obsidian. Wiki Light and Wiki Dark replace vault styling for this session only.',
 						render:(row:Setting)=>this.appearanceRow(row)},
 				];
@@ -107,7 +107,7 @@ export default class WikiExportPlugin extends Plugin {
 				preview.hidden=true;
 				const sample=extra.createEl('details',{cls:'we-style-sample'});
 				sample.createEl('summary',{text:'Show sample style'});
-				sample.createEl('p',{text:'Wiki Light CSS for the exported wiki'});
+				sample.createEl('p',{text:'Wiki light CSS for the exported wiki'});
 				sample.createEl('pre').createEl('code',{text:wikiLight.trim()});
 				function refresh() {
 					preview.srcdoc=sampleHtml(appearanceCss(appearance.choice,preview.ownerDocument));
@@ -135,17 +135,13 @@ export default class WikiExportPlugin extends Plugin {
 			new Notice('An export is already running.');
 			return;
 		}
-		const vault = this.app.vault;
 		const control = new AbortController();
 		this.active = control;
 		let progress: ExportDialog | undefined;
 		try {
-			const handle=await chooseZip(window,vault.getName()+'-Wiki.zip');
-			if(control.signal.aborted) return;
-			if(handle&&!handle.name.toLowerCase().endsWith('.zip')) throw new Error('Choose a file name ending in .zip.');
 			progress = new ExportDialog(this.app, control);
 			progress.open();
-			const result=await this.exportTo(handle,control.signal,progress);
+			const result=await this.exportTo(undefined,control.signal,progress);
 			progress.complete(result,result.bytes);
 		} catch (error) {
 			if (!progress && error instanceof Error && error.name==='AbortError') return;

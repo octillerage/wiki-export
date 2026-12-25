@@ -6,7 +6,7 @@
 
 **Turn an Obsidian vault into a searchable wiki that opens offline.** Use your vault colors and typography, Retroma styling, or the Wiki Light and Wiki Dark presets. Send one ZIP. Your reader extracts it and opens **Open Wiki.html** in a browser. They can follow links, preview PDFs and explore the graph without installing Obsidian or running a server.
 
-**Windows desktop** · **Obsidian 1.14.4+** · **[v0.4.24](https://github.com/octillerage/wiki-export/releases/tag/0.4.24)**
+**Windows desktop** · **Obsidian 1.14.4+** · **[v0.4.28](https://github.com/octillerage/wiki-export/releases/tag/0.4.28)**
 
 ## Install
 
@@ -22,7 +22,7 @@ Open **Settings → Wiki Export**. Keep the detected homepage or type a note nam
 
 Keep **Current vault** to follow your theme, or choose **Wiki Light** or **Wiki Dark** for a consistent appearance. **Preview** shows a sample without exporting. Presets reset when you reload the plugin.
 
-Click **Export Wiki** and save the ZIP outside your vault. If no picker opens, the plugin requests a download automatically. Use **Download again** if needed.
+Click **Export Wiki** and save the ZIP outside your vault. The download starts after packing. Keep the dialog open and select **Check saved ZIP** to check the finished download before extracting.
 
 ![Illustration of Wiki Export settings with the Homepage field and Export Wiki button](docs/settings.png)
 
@@ -41,7 +41,11 @@ Extract the entire ZIP into a new folder and open **Open Wiki.html**. To share t
 > [!IMPORTANT]
 > **Review the export before sharing.** The homepage only sets the starting page. Other notes and standalone files, including documents ignored by Obsidian, can be included. **About this wiki** also lists installed plugins, versions and selected settings. For a limited audience, export from a separate vault containing only material you want to share.
 
-## New in 0.4.24
+## New in 0.4.28
+
+- Timestamped ZIP filenames help prevent collisions. **Check saved ZIP** compares the selected file size and up to 64 KiB at the end with the current export. This checks download completion without reading every file.
+- Large videos have a local read fallback and play inside notes with download links above the player.
+- Originals pack before PDF previews. The dialog shows PDF page numbers, elapsed time, remaining estimates and final packing time.
 
 - Watch the byte count and estimated time update as large attachments are packed.
 
@@ -52,7 +56,7 @@ Extract the entire ZIP into a new folder and open **Open Wiki.html**. To share t
 
  Exports skip online media without contacting image hosts. The progress dialog tells you when this happens. Check **About this wiki** for the affected notes. Search Obsidian settings for Homepage, Wiki Export or Wiki appearance.
 
-[Full release notes](https://github.com/octillerage/wiki-export/releases/tag/0.4.24) · [Search](#advanced-search) · [Graph](#explore-the-graph) · [Supported themes](#supported-themes)
+[Full release notes](https://github.com/octillerage/wiki-export/releases/tag/0.4.28) · [Search](#advanced-search) · [Graph](#explore-the-graph) · [Supported themes](#supported-themes)
 
 ### Wiki Light and Wiki Dark
 

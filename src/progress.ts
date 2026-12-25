@@ -5,6 +5,7 @@ export interface PackingUpdate {
 	fraction: number;
 	size: number;
 	file: string;
+	preview?: {page:number; count?:number};
 	current?: {done:number; total:number};
 }
 
@@ -21,6 +22,10 @@ export function packingMeter(weights: Map<string, number>, report: (update: Pack
 	}
 	return {
 		start(file: string) { emit('packing',file,0); },
+		preview(file:string,page:number,count:number|undefined,written:number) {
+			bytes=written;
+			report({phase:'packing',file,fraction,bytes,size:bytes+remaining,completed:total-weights.size,preview:{page,count}});
+		},
 		partial(path:string,written:number,done:number,length:number) {
 			const weight=weights.get(path);
 			if(!weight||length<=0) return;

@@ -24,3 +24,12 @@ input.wiki-export-home { width: min(22rem, 42vw); }
 .we-style-sample code {user-select:text}
 
 button.mod-cta.we-export-button {height:auto;min-height:40px;padding:9px 22px;font-size:var(--font-ui-medium);font-weight:var(--font-semibold)}
+
+.wiki-export-progress .we-download-status {padding:12px;border:1px solid var(--interactive-accent);border-radius:var(--radius-m);background:var(--background-secondary);margin-bottom:12px;line-height:1.5;user-select:text}
+.wiki-export-progress .we-download-status strong {margin:0 0 4px}
+.wiki-export-progress .we-stats:has(> :nth-child(4):last-child) {grid-template-columns:repeat(2,minmax(0,1fr))}
+
+.wiki-export-progress .we-download-status {overflow-wrap:anywhere}
+.wiki-export-progress .we-verified {border-color:var(--text-success,green)}
+.wiki-export-progress .we-verified strong {color:var(--text-success,green)}
+.wiki-export-progress .modal-button-container {flex-wrap:wrap;gap:8px}

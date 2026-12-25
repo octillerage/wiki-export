@@ -1,3 +1,4 @@
+import { archiveName } from './saved-zip.ts';
 import { localStream } from './local-stream.ts';
 import type { DataAdapter } from 'obsidian';
 import {Archive} from './zip64.ts';
@@ -136,15 +137,16 @@ export async function browserZip(adapter:DataAdapter,handle:Handle|undefined,sna
 		const size=data instanceof Uint8Array?data.length:path?(await stat(path)).size:undefined;
 		const bytes=await zip.add(entry,chunks(),compress,size,signal);
 		storage.record(entry,owner,bytes,extra);
-		if(!path) meter?.entry(entry,progress.bytesWritten,entry.startsWith('pages/'));
+		if(!path&&!entry.startsWith('pdf/')) meter?.entry(entry,progress.bytesWritten,entry.startsWith('pages/'));
 	}
 	try {
 		await pack({resolve:path=>{outputPath(path);return Promise.resolve(path);},read,stat,stream},add,storage,progress,snapshot,name,css,signal,rich,meter);
+		meter?.save();
 		await zip.close();
 		await flush();
 		signal.throwIfAborted();
 		await writer?.close();
-		return {target:handle?.name??name+'-Wiki.zip',bytes:progress.bytesWritten,cleanup:temp?.cleanup,mode:(handle?'Direct save':temp?'Temporary disk':'Browser download')+(streamed?' · Streamed '+streamed:''),blob:temp?await temp.file.getFile():writer?undefined:new Blob(parts,{type:'application/zip'})};
+		return {target:handle?.name??archiveName(name),bytes:progress.bytesWritten,cleanup:temp?.cleanup,mode:(handle?'Direct save':temp?'Temporary disk':'Browser download')+(streamed?' · Streamed '+streamed:''),blob:temp?await temp.file.getFile():writer?undefined:new Blob(parts,{type:'application/zip'})};
 	} catch(error) {
 
 		await writer?.abort().catch(()=>undefined);

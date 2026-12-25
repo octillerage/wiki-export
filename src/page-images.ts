@@ -12,7 +12,7 @@ export type PdfLibrary = {
 	};
 };
 
-export type PageImage = { width: number; height: number; bytes: Uint8Array; blank?: boolean };
+export type PageImage = { width: number; height: number; bytes: Uint8Array; pageCount?:number; blank?: boolean };
 
 export function hasInk(context: CanvasRenderingContext2D, width: number, height: number) {
 	for (let y=0; y<height; y+=64) {
@@ -92,7 +92,7 @@ export async function* renderPdf(lib: PdfLibrary, read: ()=>Promise<ArrayBuffer 
 				}
 			}
 			signal.throwIfAborted();
-			yield image;
+			yield {...image,pageCount:pdf.numPages};
 		}
 	} finally {
 		try { await fallback?.destroy(); }

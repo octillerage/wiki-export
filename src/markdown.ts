@@ -338,6 +338,11 @@ export function renderArticle(note: Note, outputs: Snapshot['outputs'], rich?: R
 				} else if (rich?.drawings?.has(dest.target)) {
 					const src = relativeHref(from, rich.drawings.get(dest.target)!);
 					token.content = '<img class="drawing" src="' + escapeHtml(src) + '" alt="' + label + '">';
+				} else if (dest.asset && /\.(mp4|webm|mov|m4v|ogv)$/i.test(dest.target)) {
+					const href=escapeHtml(dest.href);
+					const filename=escapeHtml(dest.target.split('/').pop()!);
+					token.content=(linked?'':'<span class="media-links"><a target="_blank" rel="noopener noreferrer" href="'+href+'">Open video · '+filename+'</a><a download href="'+href+'">Download video</a></span>')+
+						'<video class="note-video" controls playsinline preload="metadata" aria-label="'+label+'" src="'+href+'"></video>';
 				} else if (dest.asset && /\.pdf$/i.test(dest.target)) {
 					const pages = rich?.pages?.get(dest.target) ?? [];
 					const start = Number(/#page=(\d+)/i.exec(dest.href)?.[1] ?? 1);

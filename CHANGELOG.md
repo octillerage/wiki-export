@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.28
+
+- Timestamped ZIP filenames help prevent collisions. **Check saved ZIP** compares the selected file size and up to 64 KiB at the end with the current export. This checks download completion without reading every file.
+- Large videos have a local read fallback and play inside notes with download links above the player.
+- Originals pack before PDF previews. The dialog shows PDF page numbers, elapsed time, remaining estimates and final packing time.
+
 ## 0.4.24
 
 - Large attachments show live byte counts, progress and updated time estimates during packing. ZIP checksums now process four bytes per iteration.

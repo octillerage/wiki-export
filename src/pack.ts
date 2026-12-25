@@ -180,9 +180,29 @@ export async function pack(io:Source,add:Add,storage:StorageReport,destination:{
 		await add('sources/' + note.path, note.markdown,true,note.path,true);
 		await preview(note.path, note.markdown,note.references);
 	}
+	const nonce = base64(crypto.getRandomValues(new Uint8Array(16)));
+	const saveKey = base64(crypto.getRandomValues(new Uint8Array(16)));
+
+	const downloads: [string, number][] = [];
+	async function downloadable(path: string, source: string | Uint8Array, owner:string) {
+		const id=downloads.length;
+		const bytes=typeof source==='string' ? stream(source) : [source];
+		await add('downloads/'+id+'.html',downloadPayload(bytes,path.split('/').pop()!,nonce,saveKey,signal),true,owner,true);
+		downloads.push([relativeHref('Open Wiki.html',path),id]);
+	}
+	for (const asset of snapshot.attachments) {
+		meter?.start(asset);
+		const path = await resolve(asset);
+		await add(outputPath(asset), stream(path), !/\.(?:png|jpe?g|zip|mp4|m4v|mov|webm|ogv|mp3|m4a|ogg|flac|webp|pdf|avif)$/i.test(asset),asset);
+		if (needsDownloadCopy(asset,(await stat(path)).size)) {
+			await downloadable(outputPath(asset), path,asset);
+		}
+		meter?.entry(outputPath(asset),destination.bytesWritten,true);
+	}
 	for (const path of snapshot.attachments) {
 		if (rich?.pdf && /\.pdf$/i.test(path)) {
 			const file = await resolve(path);
+			meter?.start('Preparing PDF · '+path);
 			const iterator = rich.pdf(file, signal)[Symbol.asyncIterator]();
 			const list: {path: string; width: number; height: number}[] = [];
 			pages.set(path, list);
@@ -200,7 +220,8 @@ export async function pack(io:Source,add:Add,storage:StorageReport,destination:{
 					if (!page || page.done) break;
 					if (page.value.blank) blanks.push(list.length+1);
 					const entry = 'pdf/' + pages.size + '/' + (list.length + 1) + '.jpg';
-					await add(entry, page.value.bytes,true,path,true);
+					await add(entry, page.value.bytes,false,path,true);
+					meter?.preview(path,list.length+1,page.value.pageCount,destination.bytesWritten);
 					list.push({path: entry, width: page.value.width, height: page.value.height});
 				}
 			} finally {
@@ -218,24 +239,6 @@ export async function pack(io:Source,add:Add,storage:StorageReport,destination:{
 			}
 		}
 		if (/\.excalidraw$/i.test(path)) await preview(path, new TextDecoder().decode(await read(await resolve(path))));
-	}
-	const nonce = base64(crypto.getRandomValues(new Uint8Array(16)));
-	const saveKey = base64(crypto.getRandomValues(new Uint8Array(16)));
-
-	const downloads: [string, number][] = [];
-	async function downloadable(path: string, source: string | Uint8Array, owner:string) {
-		const id=downloads.length;
-		const bytes=typeof source==='string' ? stream(source) : [source];
-		await add('downloads/'+id+'.html',downloadPayload(bytes,path.split('/').pop()!,nonce,saveKey,signal),true,owner,true);
-		downloads.push([relativeHref('Open Wiki.html',path),id]);
-	}
-	for (const asset of snapshot.attachments) {
-		const path = await resolve(asset);
-		await add(outputPath(asset), stream(path), !/\.(?:png|jpe?g|zip|mp4|m4v|mov|webm|ogv|mp3|m4a|ogg|flac|webp|pdf|avif)$/i.test(asset),asset);
-		if (needsDownloadCopy(asset,(await stat(path)).size)) {
-			await downloadable(outputPath(asset), path,asset);
-		}
-		meter?.entry(outputPath(asset),destination.bytesWritten,true);
 	}
 	for (const note of snapshot.notes) {
 		if (/\.excalidraw\.md$/i.test(note.path) || /^excalidraw-plugin:/m.test(note.markdown)) {
