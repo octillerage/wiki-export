@@ -1,7 +1,7 @@
 {
 	"id": "wiki-export",
 	"name": "Wiki Export",
-	"version": "0.4.29",
+	"version": "0.4.31",
 	"minAppVersion": "1.14.4",
 	"description": "Export a searchable offline wiki with vault colors or light and dark presets on Windows.",
 	"author": "octillerage",

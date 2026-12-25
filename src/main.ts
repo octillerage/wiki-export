@@ -1,5 +1,5 @@
 import { onlineMedia } from './markdown.ts';
-import { browserZip, type chooseZip } from './browser-zip.ts';
+import { cleanFinishedSessions, browserZip, type chooseZip } from './browser-zip.ts';
 import { nativeExporter } from './excalidraw.ts';
 import { ExportDialog } from './export-dialog.ts';
 import { packingMeter } from './progress.ts';
@@ -84,6 +84,7 @@ export default class WikiExportPlugin extends Plugin {
 	private readonly appearance:{choice:Appearance}={choice:'vault'};
 
 	onload() {
+		void cleanFinishedSessions().catch(()=>undefined);
 		const version = this.manifest.version;
 		const appearance=this.appearance;
 		const start = () => { void this.runExport(); };

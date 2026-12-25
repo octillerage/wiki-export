@@ -1,4 +1,4 @@
-import { checkSavedZip } from './saved-zip.ts';
+import { windowsSize } from './saved-zip.ts';
 import { Modal, type App } from 'obsidian';
 import type { PackingUpdate } from './progress.ts';
 
@@ -22,6 +22,7 @@ export class ExportDialog extends Modal {
 	private readonly files = this.metric('Files packed');
 	private readonly size = this.metric('Estimated ZIP');
 	private readonly time = this.metric('Packing time left');
+	private readonly editNotice=this.contentEl.createDiv({cls:'we-download-status',text:'Please leave your vault unchanged while packing. Edits may be missed or interrupt the export.'});
 	private readonly actions = this.contentEl.createDiv({cls:'modal-button-container'});
 	private readonly cancel = this.actions.createEl('button',{text:'Cancel export'});
 	private total = 0;
@@ -47,7 +48,7 @@ export class ExportDialog extends Modal {
 
 	constructor(app:App, private control:AbortController) {
 		super(app);
-		this.setTitle('Step 1 of 2 · pack the wiki');
+		this.setTitle('Export wiki');
 		this.elapsedTime.setText(duration(0));
 		this.timer=window.setInterval(()=>this.elapsedTime.setText(duration((performance.now()-this.started)/1000)),1000);
 		this.modalEl.addClass('wiki-export-progress');
@@ -88,10 +89,6 @@ export class ExportDialog extends Modal {
 
 	private dismiss() {
 		if (this.done) {
-			const download=this.download;
-			const cleanup=this.cleanup;
-			if(download) window.setTimeout(()=>{URL.revokeObjectURL(download);void cleanup?.();},60000);
-			this.download=undefined;
 			super.close();
 		}
 	}
@@ -100,6 +97,7 @@ export class ExportDialog extends Modal {
 		window.clearInterval(this.timer);
 		this.done=true;
 		this.closeButton?.setAttribute('aria-label','Close');
+		this.editNotice.remove();
 		this.onlineNotice?.remove();
 		this.largeNotice?.remove();
 		this.setTitle(title);
@@ -110,51 +108,32 @@ export class ExportDialog extends Modal {
 	}
 
 	complete(result:{target:string;mode?:string;cleanup?:()=>Promise<void>;blob?:Blob;skipped?:number;count:number;drawingWarnings?:string[];warnings:{sourcePath:string;link:string}[]},bytes?:number) {
-		this.finish(result.blob?'Step 2 of 2 · Save the ZIP':'Export complete');
+		this.finish(result.blob?'Wiki packed successfully':'Export complete');
 		this.percent.setText(result.blob?'':'100%');
 		this.bar.value=100;
 		if(result.blob) this.bar.remove();
-		this.task.setText(result.blob?'Packing complete · Download requested':'Wiki saved');
+		this.task.setText(result.blob?'Saving may take several minutes':'Wiki saved');
 		this.detail.addClass('we-result');
-		this.detail.setText((result.mode??'ZIP')+' · '+result.target);
+		this.detail.setText(result.target);
 		this.stats.empty();
 		this.metric('Packing time').setText(duration((performance.now()-this.started)/1000));
 		this.metric('Notes exported').setText(result.count.toLocaleString());
-		this.metric('ZIP size').setText(bytes===undefined?'Unavailable':formatSize(bytes));
+		this.metric('ZIP size').setText(bytes===undefined?'Unavailable':windowsSize(bytes).label);
 		this.metric('Unresolved links').setText(result.warnings.length.toLocaleString());
 		const info=this.contentEl.createDiv({cls:'we-info'});
 		this.actions.before(info);
 		if(result.blob) {
 			const notice=info.createDiv({cls:'we-download-status'});
-			const original=result.blob;
 			notice.setAttribute('role','status');
-			const title=notice.createEl('strong');
-			const status=notice.createDiv();
-			const reset=()=>{
-				notice.removeClass('we-verified');
-				title.setText('Wait before extracting');
-				status.setText('The file may still be growing. Keep this window open and check the saved file before extracting.');
-			};
-			reset();
-			notice.createDiv({text:'Expected size · '+original.size.toLocaleString()+' bytes'});
-			const input=this.actions.createEl('input',{type:'file',attr:{accept:'.zip',hidden:''}});
-			const check=this.actions.createEl('button',{text:'Check saved zip',cls:'mod-cta'});
-			check.onclick=()=>{input.value='';input.click();};
-			input.onchange=()=>{
-				const file=input.files?.[0];
-				if(!file) return;
-				reset();
-				check.disabled=true;
-				title.setText('Checking saved zip…');
-				status.setText(file.name);
-				void checkSavedZip(file,original).catch(()=>'Cannot read the file yet. Wait for Windows to finish saving and try again.').then(issue=>{
-					check.disabled=false;
-					if(!issue) notice.addClass('we-verified');
-					title.setText(issue?'Download unconfirmed':'Ready to extract');
-					status.setText(issue||file.name+' · Size and ZIP ending match.');
-				});
-			};
-			this.resetDownload=reset;
+			notice.createEl('strong',{text:'You can close this window. Keep Obsidian open until saving finishes.'});
+			notice.createDiv({text:'The file can appear before it is ready. Wait before moving, renaming, deleting or extracting it.'});
+			const size=windowsSize(result.blob.size);
+			notice.createEl('strong',{text:'Expected final file size',cls:'we-size-heading'});
+			for(const [label,value] of [['File Explorer',size.explorer],['File Properties',size.properties]] as const) {
+				const row=notice.createDiv({cls:'we-size-row'});
+				row.createSpan({text:label});
+				row.createEl('b',{text:value});
+			}
 		}
 		if (result.skipped) info.createEl('p',{text:result.skipped+' online media source'+(result.skipped===1?'':'s')+' skipped. See About this wiki for details.'});
 		if (result.drawingWarnings?.length) {
@@ -172,22 +151,20 @@ export class ExportDialog extends Modal {
 			}
 			if (result.warnings.length>100) details.createDiv({text:'Showing the first 100 links.'});
 		}
-		info.createDiv({text:result.blob?'Only use Download again if the first download did not start.':'Saved in the folder you chose in the Save dialog. The full path is unavailable.'});
-		info.createDiv({text:'Extract the ZIP, then open Open Wiki.html.'});
+		if(!result.blob) info.createDiv({text:'Extract the archive and open Open Wiki.html.'});
 		if(result.blob) {
 			const url=URL.createObjectURL(result.blob);
-			info.createEl('p',{text:'Save the file outside your vault.'});
+			info.createEl('p',{text:'Save outside your vault. Only download again if saving did not start.'});
 			const link=this.actions.createEl('a',{attr:{href:url,download:result.target,hidden:''}});
 			const retry=this.actions.createEl('button',{text:'Download again'});
-			retry.onclick=()=>{this.resetDownload?.();link.click();};
-			this.download=url;
-			this.cleanup=result.cleanup;
+			retry.onclick=()=>link.click();
+			// The browser owns the download and does not tell the dialog when it ends.
+			// Closing this dialog must never revoke an active download.
+			const cleanup=result.cleanup;
+			if(cleanup) window.addEventListener('pagehide',()=>{void cleanup();},{once:true});
 			link.click();
 		}
 	}
-	private resetDownload?:()=>void;
-	private download?:string;
-	private cleanup?:()=>Promise<void>;
 
 	failed(error:unknown) {
 		const cancelled=this.control.signal.aborted;

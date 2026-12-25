@@ -22,15 +22,39 @@ export async function chooseZip(win:Window,name:string) {
 	}
 }
 
+// Only reclaim our own private temporary ZIPs after the creating window exits.
+// A lock survives dialog closure and is automatically released on window exit.
+export async function cleanFinishedSessions() {
+	if(typeof navigator==='undefined'||!navigator.storage?.getDirectory||!navigator.locks) return;
+	const root=await navigator.storage.getDirectory();
+	const entries=root as FileSystemDirectoryHandle & {keys():AsyncIterable<string>};
+	if(!entries.keys) return;
+	for await(const name of entries.keys()) {
+		if(!/^wiki-export-session-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\.zip$/.test(name)) continue;
+		await navigator.locks.request(name,{ifAvailable:true},async lock=>{
+			if(lock) await root.removeEntry(name).catch(()=>undefined);
+		});
+	}
+}
+
 // Browser-private temporary output when a native Save dialog is unavailable.
 async function temporaryZip() {
 	if(typeof navigator==='undefined'||!navigator.storage?.getDirectory) return;
 	try {
 		const root=await navigator.storage.getDirectory();
-		const name='wiki-export-'+crypto.randomUUID()+'.zip';
-		const file=await root.getFileHandle(name,{create:true});
-		const cleanup=async()=>{await root.removeEntry(name).catch(()=>undefined);};
+		const name=(navigator.locks?'wiki-export-session-':'wiki-export-')+crypto.randomUUID()+'.zip';
+		let release:(()=>void)|undefined;
+		if(navigator.locks) {
+			await new Promise<void>((resolve,reject)=>{
+				void navigator.locks.request(name,()=>new Promise<void>(done=>{
+					release=done;
+					resolve();
+				})).catch(reject);
+			});
+		}
+		const cleanup=async()=>{await root.removeEntry(name).catch(()=>undefined);release?.();};
 		try {
+			const file=await root.getFileHandle(name,{create:true});
 			const sink=await file.createWritable();
 			const writer:Writer={write:async data=>sink.write(data as Uint8Array<ArrayBuffer>),close:()=>sink.close(),abort:()=>sink.abort()};
 			return {file,writer,cleanup};

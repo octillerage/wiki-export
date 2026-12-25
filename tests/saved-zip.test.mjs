@@ -1,15 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {archiveName,checkSavedZip} from '../src/saved-zip.ts';
-import {zipSync} from 'fflate';
-test('timestamped name and saved download check',async()=>{
+import {archiveName,windowsSize} from '../src/saved-zip.ts';
+test('timestamped name',async()=>{
 	const name=archiveName('Vault',new Date(2026,11,25,9,8,7));
 	assert.equal(name,'Vault-Wiki-2026-12-25_09-08-07.zip');
-	const bytes=zipSync({'sample.mp4':new Uint8Array(100000)},{level:0});
-	const original=new Blob([bytes]);
-	assert.equal(await checkSavedZip(new File([bytes],name),original),'');
-	assert.ok(await checkSavedZip(new File([bytes],name+'.tmp'),original));
-	assert.ok(await checkSavedZip(new File([bytes.slice(0,-20)],name),original));
-	bytes[bytes.length-30]^=1;
-	assert.ok(await checkSavedZip(new File([bytes],name),original));
+});
+
+test('Windows size display matches Explorer and Properties',()=>{
+	assert.deepEqual(windowsSize(10196996186,'en-US'),{label:'9.49 GB',explorer:'9,958,005 KB',properties:'10,196,996,186 bytes'});
+	assert.equal(windowsSize(1024).explorer,'1 KB');
+	assert.equal(windowsSize(1025).explorer,'2 KB');
 });

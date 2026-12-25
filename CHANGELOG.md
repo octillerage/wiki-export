@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.31
+
+- Compare the expected final ZIP size with File Explorer in KB or Properties in exact bytes.
+- Removed the manual ZIP check. Avoid editing while packing. You can close the dialog after packing and keep Obsidian running until saving finishes.
+- Closing the dialog no longer starts a 60-second cleanup timer. Temporary copies may remain until Obsidian restarts.
+
 ## 0.4.29
 
 - Removed the CSS :has() selector flagged by Obsidian while keeping the two-column export statistics layout.
