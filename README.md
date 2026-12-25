@@ -6,7 +6,7 @@
 
 **Turn an Obsidian vault into a searchable wiki that opens offline.** Use your vault colors and typography, Retroma styling, or the Wiki Light and Wiki Dark presets. Send one ZIP. Your reader extracts it and opens **Open Wiki.html** in a browser. They can follow links, preview PDFs and explore the graph without installing Obsidian or running a server.
 
-**Windows desktop** · **Obsidian 1.14.4+** · **[v0.4.20](https://github.com/octillerage/wiki-export/releases/tag/0.4.20)**
+**Windows desktop** · **Obsidian 1.14.4+** · **[v0.4.21](https://github.com/octillerage/wiki-export/releases/tag/0.4.21)**
 
 ## Install
 
@@ -41,11 +41,16 @@ Extract the entire ZIP into a new folder and open **Open Wiki.html**. To share t
 > [!IMPORTANT]
 > **Review the export before sharing.** The homepage only sets the starting page. Other notes and standalone files, including documents ignored by Obsidian, can be included. **About this wiki** also lists installed plugins, versions and selected settings. For a limited audience, export from a separate vault containing only material you want to share.
 
-## New in 0.4.20
+## New in 0.4.21
 
-Scroll the note anywhere between the sidebars. The appearance preview and sample CSS are available again in settings. Exports skip online media without contacting image hosts. The progress dialog tells you when this happens. Check **About this wiki** for the affected notes. Search Obsidian settings for Homepage, Wiki Export or Wiki appearance.
+- ZIP64 support removes the previous 4 GiB archive and 65,535-entry limits. Available disk space, browser storage and memory still matter.
+- Large exports can use temporary browser storage when a direct save is unavailable. Keep the dialog open until the download finishes.
+- For attachments of 1 GiB or more, select the original file when prompted so it can be read in chunks.
+- Photos reuse a single read for the wiki and offline download copy.
 
-[Full release notes](https://github.com/octillerage/wiki-export/releases/tag/0.4.20) · [Search](#advanced-search) · [Graph](#explore-the-graph) · [Supported themes](#supported-themes)
+ Exports skip online media without contacting image hosts. The progress dialog tells you when this happens. Check **About this wiki** for the affected notes. Search Obsidian settings for Homepage, Wiki Export or Wiki appearance.
+
+[Full release notes](https://github.com/octillerage/wiki-export/releases/tag/0.4.21) · [Search](#advanced-search) · [Graph](#explore-the-graph) · [Supported themes](#supported-themes)
 
 ### Wiki Light and Wiki Dark
 
@@ -96,7 +101,7 @@ Open **About this wiki** to see note and attachment counts, theme and color sche
 
 ## File access and privacy
 
-Export runs on Windows desktop. The plugin reads notes, attachments and selected vault and plugin settings, including standalone files discovered in vault folders. The plugin reads through Obsidian’s vault APIs and saves through the browser. It sees the filename but cannot display the full destination path. Archives must be under 4 GiB with fewer than 65,535 entries. Large attachments can require substantial memory. For ZIP64 use [0.4.17](https://github.com/octillerage/wiki-export/releases/tag/0.4.17).
+Export runs on Windows desktop. The plugin reads notes, attachments and selected vault and plugin settings, including standalone files discovered in vault folders. The plugin reads through Obsidian’s vault APIs and saves through the browser. It sees the filename but cannot display the full destination path. ZIP64 is automatic. For large exports, leave room for both a temporary archive and the final download.
 
 Starting with 0.4.17, Wiki Export makes no web requests for covers or media. Export continues when online embeds are detected. Readers can still choose to open external links.
 

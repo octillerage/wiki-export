@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.21
+
+- ZIP64 support removes the previous 4 GiB archive and 65,535-entry limits. Available disk space, browser storage and memory still matter.
+- Large exports can use temporary browser storage when a direct save is unavailable. Keep the dialog open until the download finishes.
+- For attachments of 1 GiB or more, select the original file when prompted so it can be read in chunks.
+- Photos reuse a single read for the wiki and offline download copy.
+
 ## 0.4.20
 
 - Scroll notes from either margin between the sidebars.

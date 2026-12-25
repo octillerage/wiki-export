@@ -1,6 +1,6 @@
 import type { DataAdapter } from 'obsidian';
-import { Zip, ZipDeflate, ZipPassThrough } from 'fflate';
-import { pack } from './pack.ts';
+import {Archive} from './zip64.ts';
+import { pack, needsDownloadCopy } from './pack.ts';
 import { outputPath } from './paths.ts';
 import { StorageReport } from './storage.ts';
 import type { PackingMeter } from './progress.ts';
@@ -20,45 +20,61 @@ export async function chooseZip(win:Window,name:string) {
 	}
 }
 
-export async function browserZip(adapter:DataAdapter,handle:Handle|undefined,snapshot:Snapshot,name:string,css:string,signal:AbortSignal,rich?:RichContent,meter?:PackingMeter) {
+// Browser-private temporary output when a native Save dialog is unavailable.
+async function temporaryZip() {
+	if(typeof navigator==='undefined'||!navigator.storage?.getDirectory) return;
+	try {
+		const root=await navigator.storage.getDirectory();
+		const name='wiki-export-'+crypto.randomUUID()+'.zip';
+		const file=await root.getFileHandle(name,{create:true});
+		const cleanup=async()=>{await root.removeEntry(name).catch(()=>undefined);};
+		try {
+			const sink=await file.createWritable();
+			const writer:Writer={write:async data=>sink.write(data as Uint8Array<ArrayBuffer>),close:()=>sink.close(),abort:()=>sink.abort()};
+			return {file,writer,cleanup};
+		} catch {await cleanup();}
+	} catch { /* Browser storage unavailable. Use the Blob download path. */ }
+	return undefined;
+}
+
+export async function browserZip(adapter:DataAdapter,handle:Handle|undefined,snapshot:Snapshot,name:string,css:string,signal:AbortSignal,rich?:RichContent,meter?:PackingMeter,largeFiles=new Map<string,File>(),temporary=false) {
 	const encoder=new TextEncoder();
 	const storage=new StorageReport();
-	const seen=new Set<string>();
+	const sourceSizes=new WeakMap<AsyncIterable<Uint8Array>,string>();
 	const progress={bytesWritten:0};
 	const parts:Blob[]=[];
-	let pending:Uint8Array[]=[];
-	let failure:Error|undefined;
-	let ended=false;
-	let last=Date.now();
-	const zip=new Zip((error,chunk,final)=>{
-		if (error) failure=error;
-		else {
-			progress.bytesWritten+=chunk.length;
-			if(progress.bytesWritten>=0xffffffff) failure=new Error('This export exceeds the 4 GiB ZIP limit.');
-			pending.push(chunk);
-			if(final) ended=true;
-		}
-	});
 	signal.throwIfAborted();
-	const writer=await handle?.createWritable();
-	async function drain() {
-		if(failure) throw failure;
-		for(const chunk of pending) {
-			signal.throwIfAborted();
-			if(writer) await writer.write(chunk);
-			else parts.push(new Blob([chunk.slice()]));
-		}
-		pending=[];
-		if(Date.now()-last>45) {
-			await new Promise<void>(done=>{
-				const channel=new MessageChannel();
-				channel.port1.onmessage=()=>{channel.port1.close();channel.port2.close();done();};
-				channel.port2.postMessage(null);
-			});
-			last=Date.now();
-		}
-		signal.throwIfAborted();
+	const temp=!handle&&temporary?await temporaryZip():undefined;
+	const writer=temp?.writer??await handle?.createWritable();
+	let last=Date.now();
+	let cache:{path:string;data:Uint8Array}|undefined;
+	let used=0;
+	const buffer=new Uint8Array(1048576);
+	async function flush() {
+		if(!used) return;
+		const chunk=buffer.subarray(0,used);
+		if(writer) await writer.write(chunk.slice());
+		else parts.push(new Blob([chunk]));
+		used=0;
 	}
+	const zip=new Archive(async chunk=>{
+			signal.throwIfAborted();
+			for(let i=0;i<chunk.length;) {
+				const n=Math.min(buffer.length-used,chunk.length-i);
+				buffer.set(chunk.subarray(i,i+n),used);
+				used+=n;i+=n;
+				if(used===buffer.length) await flush();
+			}
+			progress.bytesWritten+=chunk.length;
+			if(Date.now()-last>60) {
+				await new Promise<void>(done=>{
+					const channel=new MessageChannel();
+					channel.port1.onmessage=()=>{channel.port1.close();channel.port2.close();done();};
+					channel.port2.postMessage(null);
+				});
+				last=Date.now();
+			}
+	});
 	async function stat(path:string) {
 		const file=await adapter.stat(path);
 		if(!file||file.type!=='file') throw new Error('Missing file: '+path);
@@ -70,46 +86,50 @@ export async function browserZip(adapter:DataAdapter,handle:Handle|undefined,sna
 		signal.throwIfAborted();
 		return data;
 	}
-	async function* stream(path:string) {
+	function stream(path:string) { const result=chunksOf(path);sourceSizes.set(result,path);return result; }
+	async function* chunksOf(path:string) {
+		const cached=cache;
+		cache=undefined;
+		if(cached?.path===path) {yield cached.data;return;}
+		const file=largeFiles.get(path);
+		if(file) {
+			for(let offset=0;offset<file.size;offset+=1048576) {
+				signal.throwIfAborted();
+				yield new Uint8Array(await file.slice(offset,offset+1048576).arrayBuffer());
+			}
+			return;
+		}
 		const size=(await stat(path)).size;
-		if(size>=0xffffffff-progress.bytesWritten) throw new Error('File exceeds remaining ZIP capacity: '+path);
 		const data=await read(path);
 		if(data.length!==size) throw new Error('File changed during export: '+path);
+		if(needsDownloadCopy(path,size)) cache={path,data};
 		yield data;
 	}
 	async function add(entry:string,content:string|Uint8Array|AsyncIterable<Uint8Array>,compress=true,owner='',extra=false) {
 		signal.throwIfAborted();
-		outputPath(entry);
-		const key=entry.normalize().toLowerCase();
-		if(seen.size>=65534||seen.has(key)||encoder.encode(entry).length>65535) throw new Error('Duplicate, oversized or excess ZIP entry: '+entry);
-		seen.add(key);
-		const file=compress?new ZipDeflate(entry,{level:3}):new ZipPassThrough(entry);
-		zip.add(file);
-		const source=typeof content==='string'?[encoder.encode(content)]:content instanceof Uint8Array?[content]:content;
-		let bytes=0;
-		for await (const data of source) {
-			bytes+=data.length;
-			if(bytes>=0xffffffff) throw new Error('ZIP entry too large: '+entry);
-			for(let i=0;i<data.length;i+=524288) {
-				file.push(data.subarray(i,i+524288));
-				await drain();
+		const data=typeof content==='string'?encoder.encode(content):content;
+		async function* chunks() {
+			for await (const bytes of data instanceof Uint8Array?[data]:data) {
+				for(let pos=0;pos<bytes.length;pos+=524288) yield bytes.subarray(pos,pos+524288);
 			}
 		}
-		file.push(new Uint8Array(),true);
-		await drain();
+		const path=data instanceof Uint8Array?undefined:sourceSizes.get(data);
+		const size=data instanceof Uint8Array?data.length:path?(await stat(path)).size:undefined;
+		const bytes=await zip.add(entry,chunks(),compress,size,signal);
 		storage.record(entry,owner,bytes,extra);
 		meter?.entry(entry,progress.bytesWritten,entry.startsWith('pages/'));
 	}
 	try {
 		await pack({resolve:path=>{outputPath(path);return Promise.resolve(path);},read,stat,stream},add,storage,progress,snapshot,name,css,signal,rich,meter);
-		zip.end();
-		await drain();
-		if(!ended) throw new Error('Incomplete ZIP.');
+		await zip.close();
+		await flush();
+		signal.throwIfAborted();
 		await writer?.close();
-		return {target:handle?.name??name+'-Wiki.zip',bytes:progress.bytesWritten,blob:writer?undefined:new Blob(parts,{type:'application/zip'})};
+		return {target:handle?.name??name+'-Wiki.zip',bytes:progress.bytesWritten,cleanup:temp?.cleanup,mode:handle?'Direct save':temp?'Temporary disk':'Browser download',blob:temp?await temp.file.getFile():writer?undefined:new Blob(parts,{type:'application/zip'})};
 	} catch(error) {
-		zip.terminate();
+
 		await writer?.abort().catch(()=>undefined);
+		await temp?.cleanup();
 		throw error;
 	}
 }

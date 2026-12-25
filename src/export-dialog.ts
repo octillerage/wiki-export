@@ -74,7 +74,8 @@ export class ExportDialog extends Modal {
 	private dismiss() {
 		if (this.done) {
 			const download=this.download;
-			if(download) window.setTimeout(()=>URL.revokeObjectURL(download),60000);
+			const cleanup=this.cleanup;
+			if(download) window.setTimeout(()=>{URL.revokeObjectURL(download);void cleanup?.();},60000);
 			this.download=undefined;
 			super.close();
 		}
@@ -92,13 +93,13 @@ export class ExportDialog extends Modal {
 		close.focus();
 	}
 
-	complete(result:{target:string;blob?:Blob;skipped?:number;count:number;drawingWarnings?:string[];warnings:{sourcePath:string;link:string}[]},bytes?:number) {
+	complete(result:{target:string;mode?:string;cleanup?:()=>Promise<void>;blob?:Blob;skipped?:number;count:number;drawingWarnings?:string[];warnings:{sourcePath:string;link:string}[]},bytes?:number) {
 		this.finish(result.blob?'ZIP ready':'Export complete');
 		this.percent.setText('100%');
 		this.bar.value=100;
 		this.task.setText(result.blob?'Download requested':'Wiki saved');
 		this.detail.addClass('we-result');
-		this.detail.setText((result.blob?'File name: ':'Saved: ')+result.target);
+		this.detail.setText((result.mode??'ZIP')+' · '+result.target);
 		this.stats.empty();
 		this.metric('Notes exported').setText(result.count.toLocaleString());
 		this.metric('ZIP size').setText(bytes===undefined?'Unavailable':formatSize(bytes));
@@ -128,10 +129,12 @@ export class ExportDialog extends Modal {
 			info.createEl('p',{text:'Save the ZIP outside your vault.'});
 			const retry=this.actions.createEl('a',{text:'Download again',cls:'mod-cta',attr:{href:url,download:result.target}});
 			this.download=url;
+			this.cleanup=result.cleanup;
 			retry.click();
 		}
 	}
 	private download?:string;
+	private cleanup?:()=>Promise<void>;
 
 	failed(error:unknown) {
 		const cancelled=this.control.signal.aborted;
@@ -145,6 +148,32 @@ export class ExportDialog extends Modal {
 
 	reading(file:string) {
 		this.detail.setText(file);
+	}
+
+	async selectLargeFile(path:string,size:number,mtime:number,signal:AbortSignal) {
+		this.task.setText('Select the large attachment to stream');
+		this.detail.setText(path+' · '+formatSize(size));
+		const prompt=this.contentEl.createDiv({cls:'we-info',text:'Choose this original vault file so it can be packed in small pieces. Check its folder and filename before selecting.'});
+		this.actions.before(prompt);
+		const input=prompt.createEl('input',{type:'file'});
+		const feedback=prompt.createDiv({attr:{role:'status'}});
+		try {
+			return await new Promise<File>((resolve,reject)=>{
+				const cancel=()=>reject(new DOMException('Cancelled','AbortError'));
+				if(signal.aborted) return cancel();
+				signal.addEventListener('abort',cancel,{once:true});
+				input.onchange=()=>{
+					const file=input.files?.[0];
+					if(!file||file.name!==path.split('/').pop()||file.size!==size||Math.abs(file.lastModified-mtime)>2000) {
+						feedback.setText('That file does not match the vault entry. Please choose the original.');
+						input.value='';
+						return;
+					}
+					signal.removeEventListener('abort',cancel);
+					resolve(file);
+				};
+			});
+		} finally {prompt.remove();}
 	}
 
 	showLargeExport(total:number) {

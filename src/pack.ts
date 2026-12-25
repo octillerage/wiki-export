@@ -61,6 +61,8 @@ type Source={
 type Add=(entry:string,content:string|Uint8Array|AsyncIterable<Uint8Array>,compress?:boolean,owner?:string,extra?:boolean)=>Promise<void>;
 const encode=(value:string)=>new TextEncoder().encode(value);
 function base64(bytes:Uint8Array) {
+	const native=bytes as Uint8Array & {toBase64?:()=>string};
+	if(native.toBase64) return native.toBase64();
 	let out='';
 	for(let i=0;i<bytes.length;i+=24576) out+=btoa(String.fromCharCode(...bytes.subarray(i,i+24576)));
 	return out;
