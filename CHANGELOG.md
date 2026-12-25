@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.23
+
+- Replaced fetch with local app:// file reads for large attachments. Supports byte ranges and full browser-backed files, with cancellation and size checks. No attachment picker or internet connection required.
+
 ## 0.4.22
 
 - Large attachments now stream automatically through the local Obsidian app:// resource handler. No attachment picker or internet connection is needed. If streaming is unavailable for a file of 1 GiB or larger, export stops and identifies the file.
