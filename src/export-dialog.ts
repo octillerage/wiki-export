@@ -150,32 +150,6 @@ export class ExportDialog extends Modal {
 		this.detail.setText(file);
 	}
 
-	async selectLargeFile(path:string,size:number,mtime:number,signal:AbortSignal) {
-		this.task.setText('Select the large attachment to stream');
-		this.detail.setText(path+' · '+formatSize(size));
-		const prompt=this.contentEl.createDiv({cls:'we-info',text:'Choose this original vault file so it can be packed in small pieces. Check its folder and filename before selecting.'});
-		this.actions.before(prompt);
-		const input=prompt.createEl('input',{type:'file'});
-		const feedback=prompt.createDiv({attr:{role:'status'}});
-		try {
-			return await new Promise<File>((resolve,reject)=>{
-				const cancel=()=>reject(new DOMException('Cancelled','AbortError'));
-				if(signal.aborted) return cancel();
-				signal.addEventListener('abort',cancel,{once:true});
-				input.onchange=()=>{
-					const file=input.files?.[0];
-					if(!file||file.name!==path.split('/').pop()||file.size!==size||Math.abs(file.lastModified-mtime)>2000) {
-						feedback.setText('That file does not match the vault entry. Please choose the original.');
-						input.value='';
-						return;
-					}
-					signal.removeEventListener('abort',cancel);
-					resolve(file);
-				};
-			});
-		} finally {prompt.remove();}
-	}
-
 	showLargeExport(total:number) {
 		const info=this.contentEl.createDiv({cls:'we-info',text:'Large export · '+formatSize(total)+' of source files. Packing may take longer.'});
 		this.actions.before(info);

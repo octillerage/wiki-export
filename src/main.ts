@@ -191,7 +191,6 @@ export default class WikiExportPlugin extends Plugin {
 		const sizes=new Map(vault.getFiles().map(file=>[file.path,file.stat?.size??0]));
 		let total=0;
 		let largest=0;
-		const largeFiles=new Map<string,File>();
 		for (const note of snapshot.notes) {
 			const bytes=new TextEncoder().encode(note.markdown).length;
 			total+=bytes;
@@ -203,11 +202,6 @@ export default class WikiExportPlugin extends Plugin {
 			const bytes=sizes.get(asset) ?? (await adapter.stat(asset))?.size ?? 0;
 			total+=bytes;
 			largest=Math.max(largest,bytes);
-			if(bytes>=1024**3 && progress) {
-				const stat=await adapter.stat(asset);
-				if(!stat) throw new Error(asset);
-				largeFiles.set(asset,await progress.selectLargeFile(asset,bytes,stat.mtime,signal));
-			}
 			weights.set(outputPath(asset),Math.max(1,Math.ceil(bytes*(needsDownloadCopy(asset,bytes)?(bytes>16777216?2.34:2):1))));
 		}
 		if (total>1024**3 || largest>100*1024**2) progress?.showLargeExport(total);
@@ -252,7 +246,7 @@ export default class WikiExportPlugin extends Plugin {
 			},
 		},rich.info,samplePalette(document));
 		signal.throwIfAborted();
-		const archive=await browserZip(adapter,handle,snapshot,vault.getName(),css,signal,rich,meter,largeFiles,total>=256*1024**2);
+		const archive=await browserZip(adapter,handle,snapshot,vault.getName(),css,signal,rich,meter,total>=256*1024**2);
 		return { ...archive, skipped:skipped.length, count: snapshot.notes.length, drawingWarnings:rich.drawingWarnings, warnings: snapshot.warnings };
 	}
 }

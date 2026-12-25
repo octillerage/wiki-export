@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.22
+
+- Large attachments now stream automatically through the local Obsidian app:// resource handler. No attachment picker or internet connection is needed. If streaming is unavailable for a file of 1 GiB or larger, export stops and identifies the file.
+
 ## 0.4.21
 
 - ZIP64 support removes the previous 4 GiB archive and 65,535-entry limits. Available disk space, browser storage and memory still matter.

@@ -1,3 +1,4 @@
+import { localStream } from './local-stream.ts';
 import type { DataAdapter } from 'obsidian';
 import {Archive} from './zip64.ts';
 import { pack, needsDownloadCopy } from './pack.ts';
@@ -37,7 +38,7 @@ async function temporaryZip() {
 	return undefined;
 }
 
-export async function browserZip(adapter:DataAdapter,handle:Handle|undefined,snapshot:Snapshot,name:string,css:string,signal:AbortSignal,rich?:RichContent,meter?:PackingMeter,largeFiles=new Map<string,File>(),temporary=false) {
+export async function browserZip(adapter:DataAdapter,handle:Handle|undefined,snapshot:Snapshot,name:string,css:string,signal:AbortSignal,rich?:RichContent,meter?:PackingMeter,temporary=false) {
 	const encoder=new TextEncoder();
 	const storage=new StorageReport();
 	const sourceSizes=new WeakMap<AsyncIterable<Uint8Array>,string>();
@@ -87,19 +88,28 @@ export async function browserZip(adapter:DataAdapter,handle:Handle|undefined,sna
 		return data;
 	}
 	function stream(path:string) { const result=chunksOf(path);sourceSizes.set(result,path);return result; }
+	let streamed=0;
 	async function* chunksOf(path:string) {
 		const cached=cache;
 		cache=undefined;
 		if(cached?.path===path) {yield cached.data;return;}
-		const file=largeFiles.get(path);
-		if(file) {
-			for(let offset=0;offset<file.size;offset+=1048576) {
+		const {size,mtimeMs}=await stat(path);
+		if(size>=128*1024**2) {
+			let started=false;
+			try {
+				for await(const chunk of localStream(adapter.getResourcePath(path),path,size,signal)) {
+					started=true;
+					yield chunk;
+				}
+				const after=await stat(path);
+				if(after.size!==size||after.mtimeMs!==mtimeMs) throw new Error('File changed during export: '+path);
+				streamed++;
+				return;
+			} catch(error) {
 				signal.throwIfAborted();
-				yield new Uint8Array(await file.slice(offset,offset+1048576).arrayBuffer());
+				if(started||size>=1024**3) throw new Error('Cannot stream '+path+' locally. '+String(error));
 			}
-			return;
 		}
-		const size=(await stat(path)).size;
 		const data=await read(path);
 		if(data.length!==size) throw new Error('File changed during export: '+path);
 		if(needsDownloadCopy(path,size)) cache={path,data};
@@ -125,7 +135,7 @@ export async function browserZip(adapter:DataAdapter,handle:Handle|undefined,sna
 		await flush();
 		signal.throwIfAborted();
 		await writer?.close();
-		return {target:handle?.name??name+'-Wiki.zip',bytes:progress.bytesWritten,cleanup:temp?.cleanup,mode:handle?'Direct save':temp?'Temporary disk':'Browser download',blob:temp?await temp.file.getFile():writer?undefined:new Blob(parts,{type:'application/zip'})};
+		return {target:handle?.name??name+'-Wiki.zip',bytes:progress.bytesWritten,cleanup:temp?.cleanup,mode:(handle?'Direct save':temp?'Temporary disk':'Browser download')+(streamed?' · Streamed '+streamed:''),blob:temp?await temp.file.getFile():writer?undefined:new Blob(parts,{type:'application/zip'})};
 	} catch(error) {
 
 		await writer?.abort().catch(()=>undefined);
