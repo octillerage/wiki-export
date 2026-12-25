@@ -6,7 +6,7 @@
 
 **Turn an Obsidian vault into a searchable wiki that opens offline.** Use your vault colors and typography, Retroma styling, or the Wiki Light and Wiki Dark presets. Send one ZIP. Your reader extracts it and opens **Open Wiki.html** in a browser. They can follow links, preview PDFs and explore the graph without installing Obsidian or running a server.
 
-**Windows desktop** · **Obsidian 1.14.4+** · **[v0.4.28](https://github.com/octillerage/wiki-export/releases/tag/0.4.28)**
+**Windows desktop** · **Obsidian 1.14.4+** · **[v0.4.29](https://github.com/octillerage/wiki-export/releases/tag/0.4.29)**
 
 ## Install
 
@@ -56,7 +56,7 @@ Extract the entire ZIP into a new folder and open **Open Wiki.html**. To share t
 
  Exports skip online media without contacting image hosts. The progress dialog tells you when this happens. Check **About this wiki** for the affected notes. Search Obsidian settings for Homepage, Wiki Export or Wiki appearance.
 
-[Full release notes](https://github.com/octillerage/wiki-export/releases/tag/0.4.28) · [Search](#advanced-search) · [Graph](#explore-the-graph) · [Supported themes](#supported-themes)
+[Full release notes](https://github.com/octillerage/wiki-export/releases/tag/0.4.29) · [Search](#advanced-search) · [Graph](#explore-the-graph) · [Supported themes](#supported-themes)
 
 ### Wiki Light and Wiki Dark
 

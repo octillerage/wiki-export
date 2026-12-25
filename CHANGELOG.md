@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.29
+
+- Removed the CSS :has() selector flagged by Obsidian while keeping the two-column export statistics layout.
+
 ## 0.4.28
 
 - Timestamped ZIP filenames help prevent collisions. **Check saved ZIP** compares the selected file size and up to 64 KiB at the end with the current export. This checks download completion without reading every file.
