@@ -57,6 +57,10 @@ export function findHome<T extends HomeNote>(notes: T[], vault: string, configur
 		const match = byPath.get(key(name));
 		if (match) return match;
 	}
+	// A single root landing page may have a sorting prefix and a vault-specific title.
+	const named = possible.filter(note => !note.path.includes('/') &&
+		/(?:^|[ _-])(?:home|homepage|start here)$/i.test(key(note.path)));
+	if (named.length === 1) return named[0];
 	const nested = possible.filter(note => /\/(?:home|homepage|start here)\.md$/i.test(note.path));
 	if (nested.length === 1) return nested[0];
 	return possible.length === 1 ? possible[0] : undefined;

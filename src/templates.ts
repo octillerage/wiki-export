@@ -4,11 +4,11 @@ export const readerTemplates = `<template id="wiki-parts">
 <details><summary></summary></details><dialog></dialog><div></div><h2></h2>
 <img><input><mark></mark><p></p><small></small><span></span><strong></strong>
 <ul><li></li></ul>
-<svg xmlns="http://www.w3.org/2000/svg"><line/><g/><title></title><circle/><text/></svg>
+<svg xmlns="http://www.w3.org/2000/svg"><line/><path/><g/><title></title><circle/><text/></svg>
 </template>`;
 
 type HtmlTag='a'|'article'|'aside'|'button'|'details'|'summary'|'dialog'|'div'|'h2'|'img'|'input'|'mark'|'p'|'small'|'span'|'strong'|'ul'|'li';
-type Parts=Pick<HTMLElementTagNameMap,HtmlTag> & Pick<SVGElementTagNameMap,'svg'|'line'|'g'|'title'|'circle'|'text'>;
+type Parts=Pick<HTMLElementTagNameMap,HtmlTag> & Pick<SVGElementTagNameMap,'svg'|'path'|'line'|'g'|'title'|'circle'|'text'>;
 export type ControlTag=HtmlTag;
 export type Part=<K extends keyof Parts>(tag:K)=>Parts[K];
 

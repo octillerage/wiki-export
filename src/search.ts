@@ -72,7 +72,8 @@ export function searchShortcut(part:Part) {
 	input.addEventListener('keyup',update);
 	document.querySelector('.layout > nav')?.addEventListener('keyup',update);
 	document.querySelector('.layout > nav')?.addEventListener('click',update);
-	(header.querySelector('.wiki-actions') ?? header).append(link);
+	const actions=header.querySelector('.wiki-actions') ?? header;
+	actions.insertBefore(link,actions.querySelector('.wiki-width'));
 }
 
 function fullSearch(rows: Row[],part:Part) {

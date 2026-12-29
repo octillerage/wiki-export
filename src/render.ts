@@ -1,3 +1,4 @@
+import { graphEdges } from './graph.ts';
 import { readerTemplates } from './templates.ts';
 import { searchMarkup } from './search.ts';
 import { vaultDetails } from './profile-page.ts';
@@ -85,7 +86,7 @@ function about(name:string, snapshot:Snapshot, info?: ExportInfo, profile?: Rich
 	const e=escapeHtml;
 	const version=info ? e(info.exporter)+' '+e(info.version) : 'Wiki Export';
 	const date=info ? `<div class="wa-date">Exported <time datetime="${e(info.exportedAt)}">${e(info.exportedLocal)}</time></div>` : '';
-	const links=[...snapshot.backlinks.values()].reduce((n,set)=>n+set.size,0);
+	const links=graphEdges(snapshot.notes,snapshot.backlinks).length;
 	const settings=profile?vaultDetails(profile):info?'<h2>Community plugins</h2>'+list(info.community):'';
 	const tools=info?'<details class="wa-panel"><summary>Core plugins · '+info.core.length+'</summary>'+list(info.core)+'</details>':'';
 	return `<section class="wa-overview">
@@ -95,7 +96,7 @@ ${date}
 <div class="wa-actions"><a href="Open%20Wiki.html">Open home</a><a href="Search.html">Advanced search</a><a href="Files.html">Browse files</a></div>
 </section>
 <section class="wa-guide"><h2>Reading this wiki</h2>
-<p>Use the sidebar to jump to a note, or open <strong>Advanced search</strong> to filter by folder and tag. Choose <strong>Graph</strong> to explore connections.</p>
+<p>Use the sidebar to search note names and content, or open <strong>Advanced search</strong> to filter by folder and tag. Choose <strong>Graph</strong> to explore connections. Each pair of linked notes counts once, even if both notes link to each other.</p>
 <p>This is a read-only snapshot. Keep the extracted folder together so links, images and downloads work offline.</p>
 <p class="wa-meta">${info?'Created with Obsidian '+e(info.obsidian)+' · ':' '}${version}${profile?' · Theme: '+e([profile.theme||'Default',profile.palette.Mode].filter(Boolean).join(' ')):''}</p></section>
 ${skipped.length ? '<details class="wa-panel"><summary>Online media omitted · '+skipped.length+'</summary><p>Wiki Export works offline and does not download online media. Save a local copy in your vault and embed it to include it. Addresses below omit credentials, queries and fragments.</p><ul>'+

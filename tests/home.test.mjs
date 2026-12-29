@@ -128,3 +128,11 @@ test('About shows the active color scheme alongside the vault theme',()=>{
 		assert.ok(pages.find(p=>p.path==='About.html').html.includes('Theme: Default '+mode));
 	}
 });
+
+test('a unique root Benchmark Home beats a nested default but respects user choices',()=>{
+	const {notes}=snapshot(['00 Benchmark Home','Guides/Home','Other']);
+	assert.equal(findHome(notes,'AI Benchmarking Vault').path,'00 Benchmark Home.md');
+	assert.equal(findHome(notes,'v','Other').path,'Other.md');
+	assert.equal(findHome(notes,'v','Other','Guides/Home.md').path,'Guides/Home.md');
+	assert.equal(findHome(snapshot(['00 Benchmark Home','02 Team Home']).notes,'v'),undefined);
+});

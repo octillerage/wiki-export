@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.38
+
+### What's new
+
+- **Wide view** gives large tables and diagrams the space between the sidebars. Choose **Reading view** to return to a narrower column. The reader remembers the width as you browse.
+- **Graph** opens with the full vault visible, even for large graphs that previously required a filter. Browse folders, select a note, and choose **Show links** to search its immediate neighbors. **Show all** restores your previous search.
+- In Graph, **Home** and the vault name focus the homepage without leaving the graph. **Close graph view** returns to the original page.
+
+### Fixes
+
+- Homepage detection recognizes a single root landing page with a name like “00 Benchmark Home”. The sidebar highlights it whether you open the wiki directly or use Home.
+- About and Graph now count each connected pair of notes once, including when both notes link to each other.
+- HTML comments are hidden in rendered prose. Code examples stay visible.
+- Long nested names wrap in the graph sidebar. In the normal sidebar, a divider separates the last expanded folder from root notes.
+
+Re-export your vault to use these changes in an existing wiki.
+
 ## 0.4.31
 
 - Compare the expected final ZIP size with File Explorer in KB or Properties in exact bytes.

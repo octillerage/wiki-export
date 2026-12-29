@@ -1,8 +1,21 @@
 export const wikiCss = `
+body > .layout > main.wide-view {max-width:none;flex:1 1 0%;min-width:0}
+body > .layout > main.wide-view > * {max-inline-size:100%}
+.wiki-graph .camera button[aria-pressed=true] {
+ background:color-mix(in srgb,var(--wiki-accent,#14578c) 32%,transparent);
+ border-color:var(--wiki-accent,#14578c);box-shadow:inset 0 -3px var(--wiki-accent,#14578c);color:inherit
+}
+.wiki-header .wiki-actions > button.wiki-width {cursor:pointer}
+@media(min-width:62.01rem){
+ body > header.wiki-header .wiki-actions {max-width:var(--title-cap);justify-content:flex-start}
+}
+@media(max-width:62rem){
+ body > .layout > main.wide-view {flex:auto}
+}
 body > header.wiki-header {display:grid;grid-template-columns:minmax(0,1fr);padding-inline:0;padding-block:14px;gap:.45rem}
 .wiki-header .wiki-actions {display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;justify-content:center;justify-self:start}
 .wiki-header .wiki-actions > :is(button,a) {font:600 14px/1.4 system-ui;padding:.35rem .65rem;border:1px solid currentColor;border-radius:6px;color:inherit;background:transparent;text-decoration:none;margin:0}
-body > header.wiki-header > a:first-child {justify-self:center;max-width:95%;font-size:1.05rem;text-align:center}
+body > header.wiki-header > a:first-child {justify-self:center;max-width:95%;font-size:1.175rem;text-align:center}
 @media(min-width:62.01rem){
  body > header.wiki-header > input[type=search] {grid-area:2/1;width:calc(var(--tree-width) - 16px);margin-left:calc(var(--tree-left) + 8px);min-width:0}
  .wiki-header .wiki-actions {grid-area:2/1;margin-left:var(--actions-left);width:max-content}
@@ -122,6 +135,11 @@ body > header input[type=search] { flex:0 1 18rem; min-width:8rem; border:1px so
 nav input { width: 100%; border: 1px solid currentColor; border-radius: .4rem; padding: .6rem; margin-bottom: .8rem }
 nav small { display: block }
 nav button { margin: .35rem .3rem .35rem 0; border: 1px solid currentColor; border-radius: .4rem; cursor: pointer }
+body > .layout > nav details.before-root-files[open] {
+ padding-block-end:.55rem;
+ margin-block-end:.55rem;
+ border-block-end:1px solid color-mix(in srgb,currentColor 40%,transparent);
+}
 nav details details, nav details a { margin-inline-start: .75rem }
 @media(min-width:42.01rem){
  body .layout > nav { align-self:flex-start; min-height:0; height:calc(100dvh - var(--wiki-bar,5rem) - var(--nav-gap,0px) * 2); max-height:none; overflow:auto; position:sticky; top:calc(var(--wiki-bar,5rem) + var(--nav-gap,0px)) }

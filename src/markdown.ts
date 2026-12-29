@@ -11,6 +11,14 @@ import type { snapshotVault } from './plan.ts';
 export type Snapshot = Awaited<ReturnType<typeof snapshotVault>>;
 type Note = Snapshot['notes'][number];
 const md = new MarkdownIt({ html: false, linkify: false });
+// Skip comments during inline parsing only. Literal code and escaped examples stay visible.
+md.inline.ruler.before('html_inline','comment',(state)=>{
+	if (!state.src.startsWith('<!--',state.pos)) return false;
+	const end=state.src.indexOf('-->',state.pos+4);
+	if (end<0 || end+3>state.posMax) return false;
+	state.pos=end+3;
+	return true;
+});
 md.renderer.rules.table_open = (tokens,index) => '<div class="note-table" tabindex="0" role="region" aria-label="Table ' + tokens[index]!.attrGet('data-number') + '"><table>';
 md.renderer.rules.table_close = () => '</table></div>';
 export const escapeHtml = (value: string) => md.utils.escapeHtml(value).replaceAll("'", '&#39;');
@@ -281,6 +289,9 @@ export function renderArticle(note: Note, outputs: Snapshot['outputs'], rich?: R
 
 	const env = {};
 	const tokens = md.parse(articleBody(note), env);
+	for (let i=tokens.length-3;i>=0;i--) {
+		if (tokens[i]?.type==='paragraph_open' && tokens[i+1]?.children?.length===0 && tokens[i+2]?.type==='paragraph_close') tokens.splice(i,3);
+	}
 	let tableNumber=0;
 	for (const token of tokens) {
 		if (token.type==='table_open') token.attrSet('data-number',String(++tableNumber));

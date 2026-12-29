@@ -6,7 +6,7 @@
 
 **Turn an Obsidian vault into a searchable wiki that opens offline.** Use your vault colors and typography, Retroma styling, or the Wiki Light and Wiki Dark presets. Send one ZIP. Your reader extracts it and opens **Open Wiki.html** in a browser. They can follow links, preview PDFs and explore the graph without installing Obsidian or running a server.
 
-**Windows desktop** · **Obsidian 1.14.4+** · **[v0.4.31](https://github.com/octillerage/wiki-export/releases/tag/0.4.31)**
+**Windows desktop** · **Obsidian 1.14.4+** · **[v0.4.38](https://github.com/octillerage/wiki-export/releases/tag/0.4.38)**
 
 ## Install
 
@@ -41,11 +41,20 @@ Extract the entire ZIP into a new folder and open **Open Wiki.html**. To share t
 > [!IMPORTANT]
 > **Review the export before sharing.** The homepage only sets the starting page. Other notes and standalone files, including documents ignored by Obsidian, can be included. **About this wiki** also lists installed plugins, versions and selected settings. For a limited audience, export from a separate vault containing only material you want to share.
 
-## New in 0.4.31
+## New in 0.4.38
 
-- Compare the expected final ZIP size with File Explorer in KB or Properties in exact bytes.
-- Removed the manual ZIP check. Avoid editing while packing. You can close the dialog after packing and keep Obsidian running until saving finishes.
-- Closing the dialog no longer starts a 60-second cleanup timer. Temporary copies may remain until Obsidian restarts.
+- **Wide view** gives large tables and diagrams the space between the sidebars. Choose **Reading view** to return to a narrower column. The reader remembers the width as you browse.
+- **Graph** opens with the full vault visible, even for large graphs that previously required a filter. Browse folders, select a note, and choose **Show links** to search its immediate neighbors. **Show all** restores your previous search.
+- In Graph, **Home** and the vault name focus the homepage without leaving the graph. **Close graph view** returns to the original page.
+
+### Fixes
+
+- Homepage detection recognizes a single root landing page with a name like “00 Benchmark Home”. The sidebar highlights it whether you open the wiki directly or use Home.
+- About and Graph now count each connected pair of notes once, including when both notes link to each other.
+- HTML comments are hidden in rendered prose. Code examples stay visible.
+- Long nested names wrap in the graph sidebar. In the normal sidebar, a divider separates the last expanded folder from root notes.
+
+Re-export your vault to use these changes in an existing wiki.
 
 ## Export features
 
@@ -62,7 +71,7 @@ Extract the entire ZIP into a new folder and open **Open Wiki.html**. To share t
 
  Exports skip online media without contacting image hosts. The progress dialog tells you when this happens. Check **About this wiki** for the affected notes. Search Obsidian settings for Homepage, Wiki Export or Wiki appearance.
 
-[Full release notes](https://github.com/octillerage/wiki-export/releases/tag/0.4.31) · [Search](#advanced-search) · [Graph](#explore-the-graph) · [Supported themes](#supported-themes)
+[Full release notes](https://github.com/octillerage/wiki-export/releases/tag/0.4.38) · [Search](#advanced-search) · [Graph](#explore-the-graph) · [Supported themes](#supported-themes)
 
 ### Wiki Light and Wiki Dark
 

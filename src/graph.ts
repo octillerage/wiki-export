@@ -22,7 +22,7 @@ export function graphEdges(notes: Snapshot['notes'], backlinks: Snapshot['backli
 }
 
 // Serialized with the reader. Keep all runtime dependencies inside this function.
-export function mountGraph(names: string[], urls: string[], edges: Edge[], root: number, base: string, part:Part) {
+export function mountGraph(names: string[], urls: string[], edges: Edge[], root: number, base: string, part:Part, homeId=-1, buildTree?:(target:HTMLElement,active:()=>number|undefined)=>void) {
 	const header = document.querySelector('header');
 	if (!header || document.getElementById('wiki-graph')) return;
 	const add = <K extends ControlTag>(parent: Element, tag: K, text = '') => {
@@ -61,9 +61,62 @@ export function mountGraph(names: string[], urls: string[], edges: Edge[], root:
 	panel.append(svg);
 	const bar = add(toolbar,'div');
 	bar.className = 'camera';
-	button(bar,'Close',close);
+	function focusHome() {
+		window.clearTimeout(timer);
+		query.value='';
+		previousSearch='';
+		center=undefined;
+		selected=homeId;
+		explicitlySelected=true;
+		draw();
+		reveal(homeId);
+	}
+	const home=button(bar,'Home',focusHome);
+	button(bar,'Close graph view',close).title='Return to the wiki';
+	const homeButton=button(toolbar,header.querySelector('a')?.textContent??'',focusHome);
+	homeButton.className='graph-vault';
+	home.disabled=homeButton.disabled=!names[homeId];
+	home.title=homeButton.title=homeButton.disabled?'No homepage note configured':'Focus the homepage in graph view';
 	const status = add(bar,'span');
 	status.setAttribute('role','status');
+	const rail=add(panel,'div');
+	rail.className='layout graph-tree';
+	const tree=document.querySelector('nav')!.cloneNode(false) as HTMLElement;
+	tree.removeAttribute('id');
+	tree.removeAttribute('style');
+	tree.className='';
+	tree.setAttribute('aria-label','Graph folders');
+	rail.append(tree);
+	let built=false;
+	let pick:(id:number)=>void=()=>{};
+	tree.addEventListener('click',event=>{
+		const row=event.target instanceof Element?event.target.closest<HTMLAnchorElement>('a[data-id]'):null;
+		if(!row||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey) return;
+		event.preventDefault();
+		pick(Number(row.dataset.id));
+	});
+	function reveal(id:number) {
+		if(rail.hidden) return;
+		let parent=tree;
+		let path='';
+		for(const folder of names[id]!.split('/').slice(0,-1)) {
+			path+=folder+'/';
+			const group=Array.from(parent.querySelectorAll<HTMLDetailsElement>(':scope > details')).find(d=>d.dataset.folder===path);
+			if(!group) return;
+			group.open=true;
+			group.dispatchEvent(new Event('graph-expand'));
+			parent=group;
+		}
+		const selector=':scope > a[data-id="'+id+'"]';
+		while(!parent.querySelector(selector)) {
+			const more=parent.querySelector<HTMLButtonElement>(':scope > button');
+			if(!more) return;
+			const before=parent.childElementCount;
+			more.click();
+			if(parent.childElementCount<=before) break;
+		}
+		parent.querySelector(selector)?.scrollIntoView({block:'nearest'});
+	}
 	const list = add(panel,'ul');
 	list.className = 'graph-list';
 	let zoom=1, x=400, y=300;
@@ -87,7 +140,7 @@ export function mountGraph(names: string[], urls: string[], edges: Edge[], root:
 		query.value='';
 		draw();
 	});
-	const clear=button(bar,'Clear',()=>{
+	const clear=button(bar,'Clear selection',()=>{
 		selected=undefined;
 		if (center!==undefined) resetLinks(); else refresh();
 	});
@@ -130,42 +183,62 @@ export function mountGraph(names: string[], urls: string[], edges: Edge[], root:
 		const needle=query.value.trim().normalize().toLowerCase();
 		const pool=center===undefined?names.map((_,i)=>i):[center,...adj[center]!];
 		const ids=pool.filter(i=>i===center||normalized[i]?.includes(needle));
+		linked.setAttribute('aria-pressed',String(center!==undefined));
 		linked.textContent=center===undefined?'Show links':'Show all';
 		linked.title=center===undefined?'Show incoming and outgoing links for the selected note':'Restore the previous graph and search';
 		const visible=new Set(ids);
 		const links=edges.filter(([a,b])=>visible.has(a)&&visible.has(b));
-		const large=ids.length>2000||links.length>6000;
-		status.textContent=ids.length+' notes · '+links.length+' links'+(large?' · Filter to draw':'');
+		const dense=ids.length>400||links.length>1200;
+		status.textContent=ids.length+' notes · '+links.length+' links';
 		svg.replaceChildren();
 		list.replaceChildren();
 		fit();
-		for (const id of ids) {
-			const item=button(add(list,'li'),labels[id]!,()=>{
+		const treeMode=!!buildTree&&center===undefined&&!needle;
+		rail.hidden=!treeMode;
+		list.hidden=treeMode;
+		if(treeMode&&!built) {
+			buildTree(tree,()=>selected);
+			built=true;
+		}
+		pick=id=>{
 				selected=id;
 				explicitlySelected=true;
-				if (large) { query.value=names[id]!; draw(); return; }
 				refresh();
 				const point=points.get(id)!;
 				if (Math.abs(point.x-x)>360/zoom||Math.abs(point.y-y)>255/zoom) {
 					x=point.x; y=point.y; camera();
 				}
-			});
+		};
+		if(!treeMode) for (const id of ids) {
+			const item=button(add(list,'li'),labels[id]!,()=>pick(id));
 			item.title='Highlight '+names[id]+' in the graph. Click the dot to open it.';
 			item.dataset.id=String(id);
 			item.setAttribute('aria-pressed',String(selected===id));
 		}
 		list.scrollTop=0;
-		panel.toggleAttribute('data-list',large||!ids.length);
 		if (!ids.length) add(list,'li','No matching notes. Try another filter.');
 		clear.disabled=selected===undefined;
 		linked.disabled=selected===undefined;
 		refresh=()=>{
 			clear.disabled=selected===undefined;
 			linked.disabled=selected===undefined;
+			tree.querySelector('[aria-current]')?.removeAttribute('aria-current');
+			tree.querySelector('a[data-id="'+selected+'"]')?.setAttribute('aria-current','true');
 			list.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
 			list.querySelector('[data-id="'+selected+'"]')?.setAttribute('aria-pressed','true');
 		};
-		if (large||!ids.length) return;
+		svg.onpointerdown=null;
+		svg.onpointermove=null;
+		if (!ids.length) {
+			const empty=part('text');
+			empty.classList.add('graph-empty');
+			empty.setAttribute('x','400');
+			empty.setAttribute('y','300');
+			empty.setAttribute('text-anchor','middle');
+			empty.textContent='No matches. Clear the filter to see all notes.';
+			svg.append(empty);
+			return;
+		}
 
 		// Keep connected notes together along the spiral.
 		const order:number[]=[];
@@ -186,7 +259,40 @@ export function mountGraph(names: string[], urls: string[], edges: Edge[], root:
 			points.set(id,{x:400+315*radius*Math.cos(a),y:300+240*radius*Math.sin(a)});
 		});
 		const redraw=new Map<number,Array<()=>void>>();
-		for (const [u,v] of links) {
+		// Batch dense edges into SVG paths. Only rebuild batches touched by a drag.
+		let updateSelection=()=>{};
+		if(dense) {
+			const segment=([u,v]:Edge)=>{
+				const a=points.get(u)!,b=points.get(v)!;
+				return 'M'+a.x.toFixed(2)+' '+a.y.toFixed(2)+'L'+b.x.toFixed(2)+' '+b.y.toFixed(2);
+			};
+			const backdrop=part('g');
+			backdrop.setAttribute('opacity',links.length>5000?'.22':'.45');
+			backdrop.setAttribute('pointer-events','none');
+			svg.append(backdrop);
+			for(let start=0;start<links.length;start+=256) {
+				const batch=links.slice(start,start+256);
+				const path=part('path');
+				path.classList.add('edge-batch');
+				const move=()=>path.setAttribute('d',batch.map(segment).join(''));
+				move();
+				backdrop.append(path);
+				for(const id of new Set(batch.flat())) {
+					const handlers=redraw.get(id)??[];
+					handlers.push(move);
+					redraw.set(id,handlers);
+				}
+			}
+			const active=part('path');
+			active.classList.add('edge-batch','edge-selection');
+			svg.append(active);
+			updateSelection=()=>{
+				const id=selected;
+				const nearby=id===undefined||!visible.has(id)?[]:adj[id]!.filter(n=>visible.has(n));
+				active.setAttribute('d',nearby.map(n=>segment([id!,n])).join(''));
+				active.style.opacity=nearby.length>150?'.18':'.8';
+			};
+		} else for (const [u,v] of links) {
 			const line=part('line');
 			svg.append(line);
 			const move=()=>{
@@ -233,13 +339,14 @@ export function mountGraph(names: string[], urls: string[], edges: Edge[], root:
 			const title=part('title');
 			title.textContent=names[id]!+' · Click to select, click again to open';
 			const dot=part('circle');
-			dot.setAttribute('r',String(baseRadius*(.5+.75*Math.sqrt(adj[id]!.length/maxDegree))));
+			dot.setAttribute('r',String(Math.min(baseRadius,145/Math.sqrt(ids.length))*(.5+.75*Math.sqrt(adj[id]!.length/maxDegree))));
 			const label=part('text');
 			label.setAttribute('y','-17');
 			label.setAttribute('text-anchor','middle');
 			label.textContent=labels[id]!.length>27?labels[id]!.slice(0,25)+'…':labels[id]!;
 			if (ids.length>24) group.classList.add('compact');
-			group.append(title,dot,label);
+			group.append(title,dot);
+			if(ids.length<=24) group.append(label);
 			group.onpointerenter=()=>{ hovered=id; highlight(); };
 			group.onpointerleave=()=>{ hovered=undefined; highlight(); };
 			group.onfocus=()=>{ focused=id; highlight(); };
@@ -255,12 +362,14 @@ export function mountGraph(names: string[], urls: string[], edges: Edge[], root:
 				selected=id;
 				explicitlySelected=true;
 				refresh();
-				list.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+				if(treeMode) reveal(id);
+				else list.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
 			};
 		}
 		const refreshList=refresh;
 		refresh=()=>{
 			refreshList();
+			updateSelection();
 			svg.querySelector('[aria-current]')?.removeAttribute('aria-current');
 			svg.querySelector('g[data-id="'+selected+'"]')?.setAttribute('aria-current','true');
 			highlight();
@@ -289,6 +398,7 @@ export function mountGraph(names: string[], urls: string[], edges: Edge[], root:
 					point.x=startX+dx;point.y=startY+dy;
 					target.setAttribute('transform','translate('+point.x+' '+point.y+')');
 					redraw.get(id)?.forEach(fn=>fn());
+					updateSelection();
 					highlight();
 				}else{x=startX-dx;y=startY-dy;camera();}
 			};

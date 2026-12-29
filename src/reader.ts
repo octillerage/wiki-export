@@ -67,7 +67,7 @@ export function lookup(terms: Index[2], query: string) {
 }
 
 // Serialized as a classic script. Keep this function independent of plugin globals.
-function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [string, number][], edges: [number, number][], mount: typeof mountGraph, noteCount: number, pageTools: typeof mountPagePanel, aliases:string[][], saveKey:string,part:Part) {
+function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [string, number][], edges: [number, number][], mount: typeof mountGraph, noteCount: number, pageTools: typeof mountPagePanel, aliases:string[][], saveKey:string,part:Part,homeId:number) {
 	document.querySelectorAll<HTMLElement>('.pdf-pages').forEach(panel => {
 		const page = panel.children[Number(panel.dataset.page) - 1];
 		if (page instanceof HTMLElement) panel.scrollTop = page.offsetTop;
@@ -199,7 +199,7 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 			a.append(caption,badge);
 		}
 		a.href = new URL(urls[id]!, root).href;
-		if (a.href === location.href.split('#')[0]) a.setAttribute('aria-current', 'page');
+		if (id === current) a.setAttribute('aria-current', 'page');
 		return a;
 	}
 	const stateKey='wiki-tree:'+root;
@@ -223,7 +223,8 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 			sessionStorage.setItem(stateKey,JSON.stringify({url:a.href,open,counts:[...counts],scroll:panel.scrollTop}));
 		} catch { /* Navigation works without storage. */ }
 	});
-	function branch(parent: Element, ids: number[], depth: number, folder='') {
+	function branch(parent: Element, ids: number[], depth: number, folder='', graph?:{open:Set<string>;sizes:Map<string,number>;active:()=>number|undefined}) {
+		const sizes=graph?.sizes??counts;
 		const folders = new Map<string, number[]>();
 		const local: number[] = [];
 		for (const id of ids) {
@@ -243,23 +244,36 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 			const key=folder+name+'/';
 			group.dataset.folder=key;
 			group.append(title);
-			group.addEventListener('toggle', () => {
-				if (group.open && group.childElementCount === 1) branch(group, children, depth + 1,key);
-			});
+			const load=()=>{
+				if (group.open && group.childElementCount === 1) branch(group, children, depth + 1,key,graph);
+			};
+			group.addEventListener('toggle',load);
+			if(graph) group.addEventListener('graph-expand',load);
 			parent.append(group);
-			group.open = children.includes(current) || expanded.has(key);
-			if (group.open) branch(group,children,depth+1,key);
+			group.open = graph?graph.open.has(key):children.includes(current) || expanded.has(key);
+			load();
 		}
 		local.sort((a,b)=>names[a]!.localeCompare(names[b]!,undefined,{numeric:true}));
-		const initial=Math.max(50,counts.get(folder) ?? 0,Math.ceil((local.indexOf(current)+1)/50)*50);
+		const initial=Math.max(50,sizes.get(folder) ?? 0,Math.ceil((local.indexOf(current)+1)/50)*50);
 		let shown = 0;
 		const more = part('button');
 		function showNotes() {
 			more.remove();
 			const batch = local.slice(shown, shown ? shown + 50 : initial);
-			for (const id of batch) parent.append(link(id, names[id]!.split('/')[depth]!));
+			for (const id of batch) {
+				const row=link(id,names[id]!.split('/')[depth]!);
+				if(graph) {
+					row.removeAttribute('aria-current');
+					if(id<noteCount) {
+						row.dataset.id=String(id);
+						row.title='Highlight '+names[id]+' in the graph';
+						if(id===graph.active()) row.setAttribute('aria-current','true');
+					}
+				}
+				parent.append(row);
+			}
 			shown += batch.length;
-			if (shown>50) counts.set(folder,shown);
+			if (shown>50) sizes.set(folder,shown);
 			if (shown < local.length) {
 				more.textContent = 'More items (' + (local.length - shown) + ')';
 				more.onclick = showNotes;
@@ -268,10 +282,38 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 		}
 		showNotes();
 	}
-	const current = urls.findIndex(url => new URL(url, root).href.replace(/%2B/gi, '+') === location.href.split('#')[0]?.replace(/%2B/gi, '+'));
+	const activeNote=document.getElementById('page-panel')?.dataset.note;
+	const current = activeNote ? names.indexOf(activeNote) : urls.findIndex(url => new URL(url, root).href.replace(/%2B/gi, '+') === location.href.split('#')[0]?.replace(/%2B/gi, '+'));
 	pageTools(names,urls,aliases,part);
-	mount(names.slice(0,noteCount), urls.slice(0,noteCount), edges, current < noteCount ? current : -1, root,part);
+	mount(names.slice(0,noteCount), urls.slice(0,noteCount), edges, current < noteCount ? current : -1, root,part,homeId,(target,active)=>{
+		const open=new Set(Array.from(tree.querySelectorAll<HTMLDetailsElement>('details[open]'),d=>d.dataset.folder!));
+		branch(target,names.map((_,i)=>i),0,'',{open,sizes:new Map(counts),active});
+	});
+	const widthButton=part('button');
+	widthButton.type='button';
+	widthButton.className='wiki-width';
+	const widthKey='wiki-wide:'+root;
+	const setWidth=(wide:boolean)=>{
+		main.classList.toggle('wide-view',wide);
+		widthButton.textContent=wide?'Reading view':'Wide view';
+		widthButton.title=wide?'Restore readable line length':'Use the full space between sidebars';
+		measure();
+	};
+	actions.append(widthButton);
+	const restoreWidth=()=>{
+		try { setWidth(sessionStorage.getItem(widthKey)==='wide'); }
+		catch { setWidth(main.classList.contains('wide-view')); }
+	};
+	restoreWidth();
+	window.addEventListener('pageshow',restoreWidth);
+	widthButton.onclick=()=>{
+		const wide=!main.classList.contains('wide-view');
+		setWidth(wide);
+		try { sessionStorage.setItem(widthKey,wide?'wide':'standard'); }
+		catch { /* Storage is optional for local files. */ }
+	};
 	branch(tree, names.map((_, i) => i), 0);
+	if (tree.querySelector(':scope > a')) tree.querySelector(':scope > details:last-of-type')?.classList.add('before-root-files');
 	window.requestAnimationFrame(()=>{
 		if (scroll!==undefined) panel.scrollTop=scroll;
 		else if (panel.scrollHeight>panel.clientHeight) {
@@ -337,13 +379,13 @@ function reader([names, urls, terms]: Index, search: typeof lookup, downloads: [
 	});
 }
 
-export function readerScript(notes: Snapshot['notes'], downloads: [string, number][] = [], backlinks: Snapshot['backlinks'] = new Map(), attachments: readonly string[] = [], saveKey='') {
+export function readerScript(notes: Snapshot['notes'], downloads: [string, number][] = [], backlinks: Snapshot['backlinks'] = new Map(), attachments: readonly string[] = [], saveKey='',homeId=-1) {
 	const aliases=notes.map(note=>{
 		const fm=note.metadata?.frontmatter;
 		return [fm?.aliases,fm?.alias].flatMap((value:unknown):unknown[]=>Array.isArray(value)?value:[value]).filter((v):v is string=>typeof v==='string');
 	});
 	const data = JSON.stringify(makeIndex(notes,attachments)).replaceAll('<', '\\u003c');
-	return templateScript()+'(' + reader.toString() + ')(' + data + ',' + lookup.toString() + ',' + JSON.stringify(downloads) + ',' + JSON.stringify(graphEdges(notes, backlinks)) + ',' + mountGraph.toString() + ',' + notes.length + ',' + mountPagePanel.toString() + ',' + JSON.stringify(aliases).replaceAll('<','\\u003c') + ',' + JSON.stringify(saveKey) + ',wikiPart);';
+	return templateScript()+'(' + reader.toString() + ')(' + data + ',' + lookup.toString() + ',' + JSON.stringify(downloads) + ',' + JSON.stringify(graphEdges(notes, backlinks)) + ',' + mountGraph.toString() + ',' + notes.length + ',' + mountPagePanel.toString() + ',' + JSON.stringify(aliases).replaceAll('<','\\u003c') + ',' + JSON.stringify(saveKey) + ',wikiPart,'+homeId+');';
 }
 
 // Serialized into reader.js. Keep all browser helpers local.

@@ -1,3 +1,4 @@
+import { findHome } from './home.ts';
 import { escapeHtml, onlineMedia } from './markdown.ts';
 import { viewerStyle, mountViewer } from './viewer.ts';
 import { StorageReport } from './storage.ts';
@@ -247,7 +248,8 @@ export async function pack(io:Source,add:Add,storage:StorageReport,destination:{
 	}
 	const extra = css.includes('--wiki-retroma:1;') ? '\n;(' + retromaReader.toString() + ')(wikiPart);' : '';
 	const profileScript = rich?.profile ? '\n;(' + profileReader.toString() + ')(wikiPart);' : '';
-	await add('reader.js', readerScript(snapshot.notes, downloads, snapshot.backlinks, snapshot.attachments, saveKey) + extra + profileScript + '\n;(' + searchShortcut.toString() + ')(wikiPart);\n;(' + mountViewer.toString() + ')(wikiPart);');
+	const home=findHome(snapshot.notes,name,rich?.info?.configured,rich?.info?.selected);
+	await add('reader.js', readerScript(snapshot.notes, downloads, snapshot.backlinks, snapshot.attachments, saveKey, home?snapshot.notes.indexOf(home):-1) + extra + profileScript + '\n;(' + searchShortcut.toString() + ')(wikiPart);\n;(' + mountViewer.toString() + ')(wikiPart);');
 	await add('search.js', searchScript(snapshot.notes,snapshot.attachments));
 	const notePaths=new Map(snapshot.notes.map(n=>[outputPath(n.path),n.path]));
 	for (const asset of snapshot.attachments) notePaths.set(attachmentPage(asset),asset);
